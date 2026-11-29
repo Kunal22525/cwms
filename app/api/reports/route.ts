@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { NextResponse, type NextRequest } from 'next/server';
 import ExcelJS from 'exceljs';
 import { createClient } from '@/lib/supabase/server';
-import { COMPANY_NAME } from '@/lib/company';
+import { COMPANY_NAME, COMPANY_TAGLINE, COMPANY_LOGO_URL } from '@/lib/company';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -160,25 +162,51 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
   const company: CompanyLike = (companyRow as CompanyLike | null) ?? {};
 
+  const companyName = company.company_name?.trim() || COMPANY_NAME;
   const wb = new ExcelJS.Workbook();
-  wb.creator = COMPANY_NAME;
+  wb.creator = companyName;
+  wb.title = companyName;
+  wb.subject = COMPANY_TAGLINE;
 
-  // Load company logo (public URL, embeddable server-side)
   let logoImageId: number | null = null;
-  const logoSource = company.logo_url ?? `${request.nextUrl.origin}/logo.png`;
-  if (logoSource) {
+  const origin = request.nextUrl.origin;
+  const logoCandidates: string[] = [];
+  const configuredLogo = company.logo_url?.trim() || '';
+  if (configuredLogo) {
+    if (/^https?:\/\//i.test(configuredLogo)) {
+      logoCandidates.push(configuredLogo);
+    } else if (configuredLogo.startsWith('/')) {
+      logoCandidates.push(`${origin}${configuredLogo}`);
+      logoCandidates.push(path.join(process.cwd(), 'public', configuredLogo.replace(/^\/+/, '')));
+    } else {
+      logoCandidates.push(`${origin}/${configuredLogo}`);
+      logoCandidates.push(path.join(process.cwd(), 'public', configuredLogo));
+    }
+  }
+  logoCandidates.push(`${origin}${COMPANY_LOGO_URL}`);
+  logoCandidates.push(path.join(process.cwd(), 'public', COMPANY_LOGO_URL.replace(/^\/+/, '')));
+
+  for (const candidate of logoCandidates) {
     try {
-      const res = await fetch(logoSource, { cache: 'no-store' });
-      if (res.ok) {
-        const buf = await res.arrayBuffer();
+      let buffer: Buffer | null = null;
+      let extension: 'png' | 'jpeg' | null = null;
+      if (/^https?:\/\//i.test(candidate)) {
+        const res = await fetch(candidate, { cache: 'no-store' });
+        if (!res.ok) continue;
         const contentType = res.headers.get('content-type') ?? '';
-        if (!contentType.includes('svg')) {
-          const extension = contentType.includes('png') ? 'png' : 'jpeg';
-          logoImageId = wb.addImage({ buffer: buf as unknown as Uint8Array, extension });
-        }
+        if (contentType.includes('svg')) continue;
+        buffer = Buffer.from(await res.arrayBuffer());
+        extension = contentType.includes('png') ? 'png' : 'jpeg';
+      } else {
+        buffer = await readFile(candidate);
+        extension = candidate.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+      }
+      if (buffer && extension) {
+        logoImageId = wb.addImage({ buffer: buffer as unknown as Uint8Array, extension });
+        break;
       }
     } catch {
-      // Logo is optional
+      // Try the next logo source.
     }
   }
 
@@ -278,13 +306,18 @@ export async function POST(request: NextRequest) {
     subtitle: string,
     lastCol: number
   ) => {
-    const headerHeight = logoImageId != null ? 64 : 30;
-    ws.getRow(1).height = headerHeight;
+    const nameStartCol = logoImageId != null ? 2 : 1;
+    ws.getRow(1).height = logoImageId != null ? 64 : 34;
+    ws.getRow(2).height = 20;
+
+    for (let c = 1; c <= lastCol; c++) {
+      ws.getCell(1, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14263B' } };
+      ws.getCell(2, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14263B' } };
+    }
 
     if (logoImageId != null) {
-      ws.getCell(1, 1).value = '';
-      ws.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
       ws.mergeCells(1, 1, 2, 1);
+      ws.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
       ws.getCell(2, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
       try {
         ws.addImage(logoImageId, { tl: { col: 0, row: 0 }, ext: { width: 180, height: 60 } });
@@ -293,15 +326,16 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const nameCell = ws.getCell(1, 2);
-    ws.mergeCells(1, 2, 1, lastCol);
-    nameCell.value = COMPANY_NAME;
-    nameCell.font = { bold: true, size: 18, color: { argb: 'FFFFFFFF' } };
-    nameCell.alignment = { vertical: 'middle' };
-    ws.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14263B' } };
-    for (let c = 2; c <= lastCol; c++) {
-      ws.getCell(1, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14263B' } };
+    if (lastCol > nameStartCol) {
+      ws.mergeCells(1, nameStartCol, 1, lastCol);
     }
+    const nameCell = ws.getCell(1, nameStartCol);
+    nameCell.value = companyName;
+    nameCell.font = { bold: true, size: 18, color: { argb: 'FFFFFFFF' } };
+    nameCell.alignment = {
+      vertical: 'middle',
+      horizontal: logoImageId != null ? 'left' : 'center',
+    };
 
     const contact =
       [
@@ -310,14 +344,16 @@ export async function POST(request: NextRequest) {
         company.email ? `Email: ${company.email}` : null,
         company.gst_number ? `GST: ${company.gst_number}` : null,
       ].filter(Boolean) as string[];
-    ws.getRow(2).height = 18;
-    ws.mergeCells(2, 2, 2, lastCol);
-    const tagCell = ws.getCell(2, 2);
-    tagCell.value = contact.length ? contact.join('  |  ') : company.tagline ?? '';
-    tagCell.font = { size: 9, color: { argb: 'FF6B7A8D' } };
-    for (let c = 2; c <= lastCol; c++) {
-      ws.getCell(2, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14263B' } };
+    if (lastCol > nameStartCol) {
+      ws.mergeCells(2, nameStartCol, 2, lastCol);
     }
+    const tagCell = ws.getCell(2, nameStartCol);
+    tagCell.value = contact.length ? contact.join('  |  ') : company.tagline?.trim() || COMPANY_TAGLINE;
+    tagCell.font = { size: 9, color: { argb: 'FFAFC1D4' } };
+    tagCell.alignment = {
+      vertical: 'middle',
+      horizontal: logoImageId != null ? 'left' : 'center',
+    };
 
     ws.getRow(3).height = 22;
     ws.mergeCells(3, 1, 3, lastCol);
