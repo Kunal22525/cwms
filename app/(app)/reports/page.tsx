@@ -69,6 +69,7 @@ type SalaryRow = {
   ot: number;
   pf: number;
   ded: number;
+  advance: number;
   gross: number;
   otAmt: number;
   monthly: number;
@@ -317,6 +318,17 @@ export default function ReportsPage() {
         payMap.set(p.worker_id, cur);
       });
 
+      const { data: advData } = await supabase
+        .from('salary_advances')
+        .select('worker_id, amount')
+        .eq('status', 'Approved')
+        .gte('request_date', startDate)
+        .lte('request_date', endDate);
+      const advanceMap = new Map<string, number>();
+      (advData ?? []).forEach((a: { worker_id: string; amount: number }) => {
+        advanceMap.set(a.worker_id, (advanceMap.get(a.worker_id) ?? 0) + Number(a.amount ?? 0));
+      });
+
       const attMap = new Map<string, { status: string; overtime: number | null; deduction: number | null; leave_type: string | null }[]>();
       (allAttData ?? []).forEach((r: { worker_id: string; status: string; overtime: number | null; deduction: number | null; leave_type: string | null }) => {
         if (!attMap.has(r.worker_id)) attMap.set(r.worker_id, []);
@@ -347,7 +359,8 @@ export default function ReportsPage() {
         const paidOffice = round2(pay.office);
         const monthly = round2(monthlySalaryVal);
         const totalSalary = round2(Math.min(gross, monthly) + otAmt);
-        const netDue = round2(totalSalary - pf - ded);
+        const advance = round2(advanceMap.get(w.id) ?? 0);
+        const netDue = round2(totalSalary - pf - ded - advance);
         const totalDue = round2(netDue - paidOnSite - paidOffice);
         const calcText = `${Number.isInteger(daysPaid) ? daysPaid : daysPaid.toFixed(1)} days × ₹${daily}/day = ₹${gross}`;
         return {
@@ -359,7 +372,7 @@ export default function ReportsPage() {
           pf_percentage: w.pf_percentage,
           is_temporary: w.is_temporary ?? false,
           site: w.site?.site_name ?? '—',
-          present, half, paid, unpaid, absent, daysPaid, calcText, ot, pf, ded,
+          present, half, paid, unpaid, absent, daysPaid, calcText, ot, pf, ded, advance,
           gross, otAmt, monthly, totalSalary, netDue, paidOnSite, paidOffice, totalDue,
         };
       });
@@ -384,6 +397,7 @@ export default function ReportsPage() {
       otHrs: base.reduce((s, r) => s + r.ot, 0),
       pf: base.reduce((s, r) => s + r.pf, 0),
       ded: base.reduce((s, r) => s + r.ded, 0),
+      advance: base.reduce((s, r) => s + r.advance, 0),
       count: base.length,
     };
   }, [salaryData]);
@@ -535,12 +549,13 @@ export default function ReportsPage() {
                 </div>
               </div>
 
-              <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+              <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-9">
                 <StatBox label="Workers" value={salaryTotals.count} color="text-foreground" />
                 <StatBox label="Monthly Salary" value={formatCurrency(salaryTotals.monthly)} color="text-foreground" />
                 <StatBox label="Total Salary" value={formatCurrency(salaryTotals.totalSalary)} color="text-foreground" />
                 <StatBox label="OT Amount" value={formatCurrency(salaryTotals.otAmt)} color="text-accent" />
                 <StatBox label="PF" value={formatCurrency(salaryTotals.pf)} color="text-destructive" />
+                <StatBox label="Advance" value={formatCurrency(salaryTotals.advance)} color="text-warning" />
                 <StatBox label="Net Salary Due" value={formatCurrency(salaryTotals.netDue)} color="text-foreground" />
                 <StatBox label="Paid On Site" value={formatCurrency(salaryTotals.paidOnSite)} color="text-warning" />
                 <StatBox label="Total Due" value={formatCurrency(salaryTotals.totalDue)} color="text-success" />
@@ -571,6 +586,7 @@ export default function ReportsPage() {
                         <TableHead className="hidden xl:table-cell text-right">Monthly (₹)</TableHead>
                         <TableHead className="text-right">Total Salary (₹)</TableHead>
                         <TableHead className="text-right">PF (₹)</TableHead>
+                        <TableHead className="text-right">Advance (₹)</TableHead>
                         <TableHead className="text-right">Net Due (₹)</TableHead>
                         <TableHead className="text-right">Paid Site (₹)</TableHead>
                         <TableHead className="hidden xl:table-cell text-right">Paid Office (₹)</TableHead>
@@ -601,6 +617,7 @@ export default function ReportsPage() {
                           <TableCell className="hidden xl:table-cell text-right">{formatCurrency(r.monthly)}</TableCell>
                           <TableCell className="text-right">{formatCurrency(r.totalSalary)}</TableCell>
                           <TableCell className="text-right text-destructive">{r.pf ? `-${formatCurrency(r.pf)}` : '—'}</TableCell>
+                          <TableCell className="text-right text-warning">{r.advance ? `-${formatCurrency(r.advance)}` : '—'}</TableCell>
                           <TableCell className="text-right">{formatCurrency(r.netDue)}</TableCell>
                           <TableCell className="text-right text-warning">{r.paidOnSite ? formatCurrency(r.paidOnSite) : '—'}</TableCell>
                           <TableCell className="hidden xl:table-cell text-right">{r.paidOffice ? `-${formatCurrency(r.paidOffice)}` : '—'}</TableCell>
@@ -610,10 +627,11 @@ export default function ReportsPage() {
                       {salaryData.rows.length > 0 && (
                         <TableRow className="border-t-2 border-border bg-muted/30">
                           <TableCell className="font-semibold" colSpan={5}>TOTAL</TableCell>
-                          <TableCell className="text-center text-muted-foreground" colSpan={8}>—</TableCell>
+                          <TableCell className="text-center text-muted-foreground" colSpan={9}>—</TableCell>
                           <TableCell className="hidden xl:table-cell text-right font-semibold">{formatCurrency(salaryTotals.monthly)}</TableCell>
                           <TableCell className="text-right font-semibold">{formatCurrency(salaryTotals.totalSalary)}</TableCell>
                           <TableCell className="text-right font-semibold text-destructive">-{formatCurrency(salaryTotals.pf)}</TableCell>
+                          <TableCell className="text-right font-semibold text-warning">-{formatCurrency(salaryTotals.advance)}</TableCell>
                           <TableCell className="text-right font-semibold">{formatCurrency(salaryTotals.netDue)}</TableCell>
                           <TableCell className="text-right font-semibold text-warning">{formatCurrency(salaryTotals.paidOnSite)}</TableCell>
                           <TableCell className="hidden xl:table-cell text-right font-semibold">{formatCurrency(salaryTotals.paidOffice)}</TableCell>
@@ -624,10 +642,10 @@ export default function ReportsPage() {
                   </Table>
                   <p className="mt-3 text-xs text-muted-foreground">
                     P = Present, H = Half Day, PL = Paid Leave, UL = Unpaid Leave, A = Absent, OT = Overtime (hrs).
-                    Working Days = Present + ½ Half Day + Paid Leave. Monthly Salary (cap) = Daily Wage × 30.
-                    Total Salary = (Daily Wage × Working Days), capped at Monthly Salary, + Overtime. Overtime can push
+                    Working Days = Present + ½ Half Day + Paid Leave. Per Day = Monthly Salary / days in selected month.
+                    Total Salary = (Per Day × Working Days), capped at Monthly Salary, + Overtime. Overtime can push
                     Total Salary above the Monthly Salary cap. PF = Gross × PF% (default 12%).
-                    Net Salary Due = Total Salary − PF − Deductions.
+                    Net Salary Due = Total Salary − PF − Deductions − Approved Advances requested in selected month.
                     Paid On Site / Paid In Office = Salary Release entries recorded for this month on the portal.
                     Total Due = Net Salary Due − Paid.
                   </p>

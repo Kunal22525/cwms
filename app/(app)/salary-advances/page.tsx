@@ -461,6 +461,7 @@ export default function SalaryAdvancesPage() {
         description: `${advance.worker?.name}'s request has been ${newStatus.toLowerCase()}.`,
       });
       queryClient.invalidateQueries({ queryKey: ['salary-advances'] });
+      queryClient.invalidateQueries({ queryKey: ['report-salary'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-stats'] });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'An error occurred';
