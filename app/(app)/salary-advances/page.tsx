@@ -75,10 +75,9 @@ function monthLabel(m: string): string {
   return new Date(y, mo - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 }
 
-function lastMonth(): string {
+function currentMonth(): string {
   const d = new Date();
-  const lm = new Date(d.getFullYear(), d.getMonth() - 1, 1);
-  return `${lm.getFullYear()}-${String(lm.getMonth() + 1).padStart(2, '0')}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 type SalaryCalc = {
@@ -130,7 +129,7 @@ export default function SalaryAdvancesPage() {
   });
   const [paymentErrors, setPaymentErrors] = useState<Record<string, string>>({});
   const [paymentToDelete, setPaymentToDelete] = useState<SalaryPayment | null>(null);
-  const [releaseMonth, setReleaseMonth] = useState(lastMonth());
+  const [releaseMonth, setReleaseMonth] = useState(currentMonth());
   const [salaryCalc, setSalaryCalc] = useState<SalaryCalc | null>(null);
 
   const { data: sites } = useQuery({
@@ -315,7 +314,7 @@ export default function SalaryAdvancesPage() {
 
   const openPaymentDialog = () => {
     if (role !== 'admin' && role !== 'supervisor') return;
-    setReleaseMonth(lastMonth());
+    setReleaseMonth(currentMonth());
     setPaymentForm({
       worker_id: '',
       amount: 0,

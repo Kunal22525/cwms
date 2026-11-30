@@ -309,13 +309,18 @@ export async function POST(request: NextRequest) {
       .map((a) => ({ ...a, amount: safe(a.amount) }));
   }
 
-  // Salary sheet also needs advances
+  // Salary sheet also needs approved advances from the selected month
   if (type === 'salary-sheet') {
+    const [advY, advM] = effMonth.split('-').map(Number);
+    const advStart = `${effMonth}-01`;
+    const advEnd = `${effMonth}-${String(new Date(advY, advM, 0).getDate()).padStart(2, '0')}`;
     let aq3 = supabase
       .from('salary_advances')
       .select(
         'id, amount, status, request_date, reason, remarks, worker:workers(id, worker_code, name), approved_by_profile:profiles!salary_advances_approved_by_fkey(full_name)'
-      );
+      )
+      .gte('request_date', advStart)
+      .lte('request_date', advEnd);
     const { data: advAll } = await aq3;
     advances = ((advAll as unknown as AdvanceRow[]) ?? []).map((a) => ({ ...a, amount: safe(a.amount) }));
   }
@@ -591,7 +596,7 @@ export async function POST(request: NextRequest) {
     });
     ss.getRow(rr).height = 22;
     const noteRow = rr + 2;
-    ss.getCell(noteRow, 1).value = 'Notes: Working Days = Present + Half Day x 0.5 + Paid Leave. Per Day = Monthly Salary / days in selected month. Total Salary = (Per Day x Working Days), capped at Monthly Salary, + Overtime Amount. Overtime can push Total Salary above the Monthly Salary cap. PF = (Per Day x Working Days) x PF% (default 12%). Net Salary Due = Total Salary - PF - Deductions - Approved Advance. Salary Paid = Salary Release entries recorded on the portal (On Site / In Office, whichever applies). Total Due = Net Salary Due - Salary Paid.';
+    ss.getCell(noteRow, 1).value = 'Notes: Working Days = Present + Half Day x 0.5 + Paid Leave. Per Day = Monthly Salary / days in selected month. Total Salary = (Per Day x Working Days), capped at Monthly Salary, + Overtime Amount. Overtime can push Total Salary above the Monthly Salary cap. PF = (Per Day x Working Days) x PF% (default 12%). Net Salary Due = Total Salary - PF - Deductions - Approved Advance requested in selected month. Salary Paid = Salary Release entries recorded on the portal (On Site / In Office, whichever applies). Total Due = Net Salary Due - Salary Paid.';
     ss.getCell(noteRow, 1).font = { italic: true, size: 9, color: { argb: 'FF6B7A8D' } };
     ss.mergeCells(noteRow, 1, noteRow, ssCols);
 
