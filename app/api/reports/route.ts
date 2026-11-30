@@ -54,7 +54,7 @@ interface AdvanceRow {
   request_date: string;
   reason: string | null;
   remarks: string | null;
-  worker: { id?: string; worker_code: string; name: string } | null;
+  worker: { id?: string; worker_code: string; name: string; site_id?: string | null } | null;
   approved_by_profile: { full_name: string } | null;
 }
 
@@ -211,6 +211,24 @@ export async function POST(request: NextRequest) {
   }
 
   const genDate = new Date().toISOString().slice(0, 10);
+  const filePart = (value: string) =>
+    value
+      .normalize('NFKD')
+      .replace(/[^a-zA-Z0-9_-]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 60);
+
+  let siteFilePart = 'all-sites';
+  if (siteId !== 'all') {
+    const { data: siteRow } = await supabase
+      .from('sites')
+      .select('site_name')
+      .eq('id', siteId)
+      .maybeSingle();
+    const siteNameValue = (siteRow as { site_name?: string | null } | null)?.site_name ?? '';
+    siteFilePart = filePart(siteNameValue) || `site-${filePart(siteId).slice(0, 12) || 'selected'}`;
+  }
 
   // ---------- shared data ----------
   let workers: WorkerLite[] = [];
@@ -278,14 +296,17 @@ export async function POST(request: NextRequest) {
     let aq2 = supabase
       .from('salary_advances')
       .select(
-        'id, amount, status, request_date, reason, remarks, worker:workers(worker_code, name), approved_by_profile:profiles!salary_advances_approved_by_fkey(full_name)'
+        'id, amount, status, request_date, reason, remarks, worker:workers(id, worker_code, name, site_id), approved_by_profile:profiles!salary_advances_approved_by_fkey(full_name)'
       )
       .order('request_date', { ascending: false });
     if (dateFrom) aq2 = aq2.gte('request_date', dateFrom);
     if (dateTo) aq2 = aq2.lte('request_date', dateTo);
     if (advanceStatus !== 'all') aq2 = aq2.eq('status', advanceStatus);
     const { data: adv } = await aq2;
-    advances = ((adv as unknown as AdvanceRow[]) ?? []).map((a) => ({ ...a, amount: safe(a.amount) }));
+    advances = ((adv as unknown as AdvanceRow[]) ?? [])
+      .filter((a) => siteId === 'all' || a.worker?.site_id === siteId)
+      .filter((a) => workerId === 'all' || a.worker?.id === workerId)
+      .map((a) => ({ ...a, amount: safe(a.amount) }));
   }
 
   // Salary sheet also needs advances
@@ -420,10 +441,10 @@ export async function POST(request: NextRequest) {
       otHours: number; otAmount: number; pf: number; deduction: number; gross: number;
       monthlySalary: number; totalSalary: number; netDue: number;
       paidOnSite: number; paidOffice: number; totalDue: number;
-      advanceBalance: number;
+      advanceDeduction: number;
     }
     const rows: SalaryRow[] = [];
-    let grossT = 0, otT = 0, otAmtT = 0, pfT = 0, dedT = 0, paidOnSiteT = 0, advBalT = 0;
+    let grossT = 0, otT = 0, otAmtT = 0, pfT = 0, dedT = 0, paidOnSiteT = 0, advDedT = 0;
     let monthlySalaryT = 0, totalSalaryT = 0, netDueT = 0, paidOfficeT = 0, totalDueT = 0;
     let presentT = 0, halfT = 0, paidT = 0, unpaidT = 0, absentT = 0;
 
@@ -441,7 +462,7 @@ export async function POST(request: NextRequest) {
         otH += safe(r.overtime);
         ded += safe(r.deduction);
       }
-            const daysInMon = daysInMonth(effMonth);
+      const daysInMon = daysInMonth(effMonth);
       const monthlySalary = money(safe(w.daily_wage));
       const perDay = daysInMon > 0 ? monthlySalary / daysInMon : 0;
       const pfPct = safe(w.pf_percentage) || 0;
@@ -450,16 +471,16 @@ export async function POST(request: NextRequest) {
       const otAmount = money((perDay / 8) * otH);
       const pf = money((gross * pfPct) / 100);
       const totalSalary = money(Math.min(gross, monthlySalary) + otAmount);
-      const netDue = money(totalSalary - pf - ded);
+      const advanceDeduction = money(advByWorker[w.id]?.amount ?? 0);
+      const netDue = money(totalSalary - pf - ded - advanceDeduction);
       const pay = payByWorker[w.id] ?? { onSite: 0, office: 0 };
       const paidOnSite = money(pay.onSite);
       const paidOffice = money(pay.office);
       const totalDue = money(netDue - paidOnSite - paidOffice);
-      const advanceBalance = money(advByWorker[w.id]?.amount ?? 0);
       const calcText = `${Number.isInteger(daysPaid) ? daysPaid : daysPaid.toFixed(1)} days x Rs.${money(perDay)}/day = Rs.${gross}`;
-      rows.push({ worker: w, present, half, paidLeave, unpaidLeave, absent, daysPaid, calcText, otHours: money(otH), otAmount, pf, deduction: ded, gross, monthlySalary, totalSalary, netDue, paidOnSite, paidOffice, totalDue, advanceBalance });
+      rows.push({ worker: w, present, half, paidLeave, unpaidLeave, absent, daysPaid, calcText, otHours: money(otH), otAmount, pf, deduction: ded, gross, monthlySalary, totalSalary, netDue, paidOnSite, paidOffice, totalDue, advanceDeduction });
       presentT += present; halfT += half; paidT += paidLeave; unpaidT += unpaidLeave; absentT += absent;
-      otT += otH; otAmtT += otAmount; pfT += pf; dedT += ded; grossT += gross; paidOnSiteT += paidOnSite; advBalT += advanceBalance;
+      otT += otH; otAmtT += otAmount; pfT += pf; dedT += ded; grossT += gross; paidOnSiteT += paidOnSite; advDedT += advanceDeduction;
       monthlySalaryT += monthlySalary; totalSalaryT += totalSalary; netDueT += netDue; paidOfficeT += paidOffice; totalDueT += totalDue;
     }
 
@@ -488,7 +509,7 @@ export async function POST(request: NextRequest) {
       ['Salary Paid - On Site (₹)', money(paidOnSiteT)],
       ['Salary Paid - In Office (₹)', money(paidOfficeT)],
       ['Total Due (₹)', money(totalDueT)],
-      ['Total Advance Balance (₹)', money(advBalT)],
+      ['Advance Deducted (₹)', money(advDedT)],
     ];
     kpiRows.forEach((row, i) => {
       const r = kpi.getRow(kpiStart + i);
@@ -509,8 +530,8 @@ export async function POST(request: NextRequest) {
     // ---- Salary Sheet ----
     const ss = wb.addWorksheet('Salary Sheet');
     ss.views = [{ state: 'frozen', ySplit: 8 }];
-    const ssCols = 19;
-    setWidths(ss, [6, 26, 14, 20, 12, 12, 10, 14, 14, 12, 14, 14, 12, 12, 14, 20, 18, 16, 14]);
+    const ssCols = 20;
+    setWidths(ss, [6, 26, 14, 20, 12, 12, 10, 14, 14, 12, 14, 14, 14, 12, 12, 14, 20, 18, 16, 14]);
     addHeader(ss, 'Monthly Salary Sheet', '', ssCols);
     const siteLabel =
       siteId === 'all'
@@ -520,13 +541,13 @@ export async function POST(request: NextRequest) {
     ss.getCell(3, 1).font = { bold: true, size: 12, color: { argb: 'FF14263B' } };
     ss.getCell(4, 1).value = `MONTH : ${monthLabel(effMonth).toUpperCase()}`;
     ss.getCell(4, 1).font = { bold: true, size: 11, color: { argb: 'FF14263B' } };
-    const mainHeaders = ['S.No', 'Employee Name', 'Employee Code', 'Designation', 'Status', 'Working Days', 'OT (hrs)', 'Monthly Salary (₹)', 'Total Salary (₹)', 'PF (₹)', 'Deduction (₹)', 'Net Salary Due (₹)', 'Salary Paid', '', 'Total Due (₹)', 'Bank Name', 'Account No.', 'Branch', 'IFSC'];
-    const subHeaders = ['', '', '', '', '', '', '', '', '', '', '', '', 'Paid on Site (₹)', 'Paid in Office (₹)', '', '', '', '', ''];
+    const mainHeaders = ['S.No', 'Employee Name', 'Employee Code', 'Designation', 'Status', 'Working Days', 'OT (hrs)', 'Monthly Salary (₹)', 'Total Salary (₹)', 'PF (₹)', 'Deduction (₹)', 'Advance (₹)', 'Net Salary Due (₹)', 'Salary Paid', '', 'Total Due (₹)', 'Bank Name', 'Account No.', 'Branch', 'IFSC'];
+    const subHeaders = ['', '', '', '', '', '', '', '', '', '', '', '', '', 'Paid on Site (₹)', 'Paid in Office (₹)', '', '', '', '', ''];
     for (let c = 1; c <= ssCols; c++) {
       ss.getRow(6).getCell(c).value = mainHeaders[c - 1];
       ss.getRow(7).getCell(c).value = subHeaders[c - 1];
     }
-    ss.mergeCells(6, 13, 6, 14);
+    ss.mergeCells(6, 14, 6, 15);
     styleHeaderRow(ss, 6, ssCols);
     styleHeaderRow(ss, 7, ssCols);
     let rr = 8;
@@ -538,8 +559,8 @@ export async function POST(request: NextRequest) {
       const cells: (string | number)[] = [
         sno, w.name, w.worker_code, w.trade ?? '', w.status ?? 'Active',
         row.daysPaid, row.otHours, money(row.monthlySalary), money(row.totalSalary), money(row.pf),
-        money(row.deduction), money(row.netDue), money(row.paidOnSite), money(row.paidOffice),
-        money(row.totalDue),
+        money(row.deduction), money(row.advanceDeduction), money(row.netDue), money(row.paidOnSite),
+        money(row.paidOffice), money(row.totalDue),
         w.bank_name ?? '', w.account_number ?? '', w.branch ?? '', w.ifsc ?? '',
       ];
       cells.forEach((v, i) => {
@@ -547,7 +568,7 @@ export async function POST(request: NextRequest) {
         cell.value = v;
         styleDataCell(cell);
         if (i === 5 || i === 6) cell.numFmt = '0.0';
-        else if (i >= 7 && i <= 14) cell.numFmt = '#,##0.00';
+        else if (i >= 7 && i <= 15) cell.numFmt = '#,##0.00';
       });
       ss.getRow(rr).height = 20;
       if (rr % 2 === 0) {
@@ -558,7 +579,7 @@ export async function POST(request: NextRequest) {
       rr++;
     }
     // Totals row
-    const totals: (string | number)[] = ['TOTAL', '', '', '', '', round2(daysPaidT), money(otT), money(monthlySalaryT), money(totalSalaryT), money(pfT), money(dedT), money(netDueT), money(paidOnSiteT), money(paidOfficeT), money(totalDueT), '', '', '', ''];
+    const totals: (string | number)[] = ['TOTAL', '', '', '', '', round2(daysPaidT), money(otT), money(monthlySalaryT), money(totalSalaryT), money(pfT), money(dedT), money(advDedT), money(netDueT), money(paidOnSiteT), money(paidOfficeT), money(totalDueT), '', '', '', ''];
     totals.forEach((v, i) => {
       const cell = ss.getRow(rr).getCell(i + 1);
       cell.value = v;
@@ -566,11 +587,11 @@ export async function POST(request: NextRequest) {
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
       cell.border = { top: BORDER_H, bottom: BORDER_H, left: BORDER, right: BORDER };
       if (i === 5 || i === 6) cell.numFmt = '0.0';
-      else if (i >= 7 && i <= 14) cell.numFmt = '#,##0.00';
+      else if (i >= 7 && i <= 15) cell.numFmt = '#,##0.00';
     });
     ss.getRow(rr).height = 22;
     const noteRow = rr + 2;
-    ss.getCell(noteRow, 1).value = 'Notes: Working Days = Present + Half Day x 0.5 + Paid Leave. Per Day = Monthly Salary / days in selected month. Total Salary = (Per Day x Working Days), capped at Monthly Salary, + Overtime Amount. Overtime can push Total Salary above the Monthly Salary cap. PF = (Per Day x Working Days) x PF% (default 12%). Net Salary Due = Total Salary - PF - Deductions. Salary Paid = Salary Release entries recorded on the portal (On Site / In Office, whichever applies). Total Due = Net Salary Due - Salary Paid.';
+    ss.getCell(noteRow, 1).value = 'Notes: Working Days = Present + Half Day x 0.5 + Paid Leave. Per Day = Monthly Salary / days in selected month. Total Salary = (Per Day x Working Days), capped at Monthly Salary, + Overtime Amount. Overtime can push Total Salary above the Monthly Salary cap. PF = (Per Day x Working Days) x PF% (default 12%). Net Salary Due = Total Salary - PF - Deductions - Approved Advance. Salary Paid = Salary Release entries recorded on the portal (On Site / In Office, whichever applies). Total Due = Net Salary Due - Salary Paid.';
     ss.getCell(noteRow, 1).font = { italic: true, size: 9, color: { argb: 'FF6B7A8D' } };
     ss.mergeCells(noteRow, 1, noteRow, ssCols);
 
@@ -667,13 +688,13 @@ export async function POST(request: NextRequest) {
 
     // ---- Temporary Workers (last sheet) ----
     const tw = wb.addWorksheet('Temporary Workers');
-    const twHeaders = ['Code', 'Name', 'Role', 'Site', 'Daily Wage', 'Present', 'Half', 'Paid Lv', 'Unpaid Lv', 'OT (hrs)', 'Gross (₹)', 'Net (₹)'];
-    setWidths(tw, [10, 24, 18, 22, 12, 9, 9, 9, 11, 10, 13, 13]);
+    const twHeaders = ['Code', 'Name', 'Role', 'Site', 'Daily Wage', 'Present', 'Half', 'Paid Lv', 'Unpaid Lv', 'OT (hrs)', 'Gross (₹)', 'Advance (₹)', 'Net (₹)'];
+    setWidths(tw, [10, 24, 18, 22, 12, 9, 9, 9, 11, 10, 13, 13, 13]);
     addHeader(tw, 'Temporary / Casual Workers', `Month: ${monthLabel(effMonth)}  •  Generated: ${genDate}`, twHeaders.length);
     for (let c = 1; c <= twHeaders.length; c++) tw.getRow(6).getCell(c).value = twHeaders[c - 1];
     styleHeaderRow(tw, 6, twHeaders.length);
     let rr4 = 7;
-    let twNet = 0, twGross = 0;
+    let twNet = 0, twGross = 0, twAdvance = 0;
     for (const w of temp) {
       const arr = attByWorker[w.id] ?? [];
       let present = 0, half = 0, paidLeave = 0, unpaidLeave = 0, otH = 0;
@@ -685,9 +706,10 @@ export async function POST(request: NextRequest) {
       }
       const wage = safe(w.daily_wage);
       const gross = money(wage * (present + half * 0.5 + paidLeave));
-      const net = money(gross + money((wage / 8) * otH));
-      twGross += gross; twNet += net;
-      const row = [w.worker_code, w.name, w.trade, w.site_name, money(wage), present, half, paidLeave, unpaidLeave, money(otH), money(gross), money(net)];
+      const advanceDeduction = money(advByWorker[w.id]?.amount ?? 0);
+      const net = money(gross + money((wage / 8) * otH) - advanceDeduction);
+      twGross += gross; twAdvance += advanceDeduction; twNet += net;
+      const row = [w.worker_code, w.name, w.trade, w.site_name, money(wage), present, half, paidLeave, unpaidLeave, money(otH), money(gross), money(advanceDeduction), money(net)];
       row.forEach((v, i) => {
         const cell = tw.getRow(rr4).getCell(i + 1);
         cell.value = v;
@@ -697,7 +719,7 @@ export async function POST(request: NextRequest) {
       tw.getRow(rr4).height = 18;
       rr4++;
     }
-    ['TOTAL', '', '', '', '', '', '', '', '', '', money(twGross), money(twNet)].forEach((v, i) => {
+    ['TOTAL', '', '', '', '', '', '', '', '', '', money(twGross), money(twAdvance), money(twNet)].forEach((v, i) => {
       const cell = tw.getRow(rr4).getCell(i + 1);
       cell.value = v;
       cell.font = { bold: true };
@@ -706,7 +728,7 @@ export async function POST(request: NextRequest) {
       if (i >= 4) cell.numFmt = i === 4 || i >= 10 ? '#,##0.00' : '0';
     });
 
-    const fileName = `salary-sheet-${effMonth}.xlsx`;
+    const fileName = `salary-sheet-${effMonth}-${siteFilePart}.xlsx`;
     const buf = await wb.xlsx.writeBuffer();
     return new NextResponse(buf as unknown as BodyInit, {
       headers: {
@@ -824,7 +846,7 @@ export async function POST(request: NextRequest) {
       ms.mergeCells(legendRow + idx, 1, legendRow + idx, 3);
     });
 
-    const fileName = `monthly-attendance-${month}.xlsx`;
+    const fileName = `monthly-attendance-${month}-${siteFilePart}.xlsx`;
     const buf = await wb.xlsx.writeBuffer();
     return new NextResponse(buf as unknown as BodyInit, {
       headers: {
@@ -866,7 +888,7 @@ export async function POST(request: NextRequest) {
       cell.border = { top: BORDER_H, bottom: BORDER_H, left: BORDER, right: BORDER };
       if (i === 3) { cell.numFmt = '#,##0.00'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; }
     });
-    const fileName = `worker-advance-report-${genDate}.xlsx`;
+    const fileName = `worker-advance-report-${genDate}-${siteFilePart}.xlsx`;
     const buf = await wb.xlsx.writeBuffer();
     return new NextResponse(buf as unknown as BodyInit, {
       headers: {
@@ -909,7 +931,7 @@ export async function POST(request: NextRequest) {
       sa2.getRow(rr5).height = 18;
       rr5++;
     }
-    const fileName = `site-attendance-${effMonth}.xlsx`;
+    const fileName = `site-attendance-${effMonth}-${siteFilePart}.xlsx`;
     const buf = await wb.xlsx.writeBuffer();
     return new NextResponse(buf as unknown as BodyInit, {
       headers: {

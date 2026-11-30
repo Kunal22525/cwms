@@ -458,7 +458,9 @@ export default function ReportsPage() {
       }
 
       const blob = await res.blob();
-      fileName = getFileName(type);
+      const disposition = res.headers.get('content-disposition') ?? '';
+      const suggested = disposition.match(/filename="?([^";]+)"?/i)?.[1];
+      fileName = suggested || getFileName(type);
       downloadBlob(blob, fileName);
       await logReport(getReportLabel(type), fileName);
       toast({ title: 'Export complete', description: 'Excel file has been downloaded.' });

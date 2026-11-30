@@ -88,6 +88,7 @@ type SalaryCalc = {
   otAmt: number;
   pf: number;
   ded: number;
+  advanceDed: number;
   monthly: number;
   total: number;
   netDue: number;
@@ -227,14 +228,14 @@ export default function SalaryAdvancesPage() {
       setSalaryCalc(null);
       return;
     }
-    setSalaryCalc({ loading: true, daysPaid: 0, gross: 0, otAmt: 0, pf: 0, ded: 0, monthly: 0, total: 0, netDue: 0, paidOnSite: 0, paidOffice: 0, paid: 0, remaining: 0, note: null });
+    setSalaryCalc({ loading: true, daysPaid: 0, gross: 0, otAmt: 0, pf: 0, ded: 0, advanceDed: 0, monthly: 0, total: 0, netDue: 0, paidOnSite: 0, paidOffice: 0, paid: 0, remaining: 0, note: null });
     try {
       const [y, mo] = m.split('-').map(Number);
       const startDate = `${m}-01`;
       const endDay = new Date(y, mo, 0).getDate();
       const endDate = `${m}-${String(endDay).padStart(2, '0')}`;
 
-      const [wRes, attRes, payRes] = await Promise.all([
+      const [wRes, attRes, payRes, advRes] = await Promise.all([
         supabase.from('workers').select('daily_wage, pf_percentage').eq('id', workerId).maybeSingle(),
         supabase
           .from('attendance')
@@ -247,8 +248,15 @@ export default function SalaryAdvancesPage() {
           .select('amount, payment_location')
           .eq('worker_id', workerId)
           .eq('salary_month', m),
+        supabase
+          .from('salary_advances')
+          .select('amount')
+          .eq('worker_id', workerId)
+          .eq('status', 'Approved')
+          .gte('request_date', startDate)
+          .lte('request_date', endDate),
       ]);
-      if (attRes.error || payRes.error) throw attRes.error || payRes.error;
+      if (attRes.error || payRes.error || advRes.error) throw attRes.error || payRes.error || advRes.error;
 
       const wage = Number(wRes.data?.daily_wage ?? 0);
       const pfPct = Number(wRes.data?.pf_percentage ?? 12);
@@ -263,12 +271,14 @@ export default function SalaryAdvancesPage() {
       });
 
       const daysPaid = round2(present + half * 0.5 + paidLeave);
-      const gross = round2(wage * daysPaid);
-      const otAmt = round2(wage > 0 ? (wage / 8) * otH : 0);
+      const perDay = endDay > 0 ? wage / endDay : 0;
+      const gross = round2(perDay * daysPaid);
+      const otAmt = round2(perDay > 0 ? (perDay / 8) * otH : 0);
       const pf = round2((gross * pfPct) / 100);
-      const monthly = round2(wage * 30);
+      const monthly = round2(wage);
       const total = round2(Math.min(gross, monthly) + otAmt);
-      const netDue = round2(total - pf - ded);
+      const advanceDed = round2((advRes.data ?? []).reduce((sum, a) => sum + Number(a.amount ?? 0), 0));
+      const netDue = round2(total - pf - ded - advanceDed);
       let paidOnSite = 0, paidOffice = 0;
       (payRes.data ?? []).forEach((p) => {
         if (p.payment_location === 'In Office') paidOffice += Number(p.amount);
@@ -283,10 +293,10 @@ export default function SalaryAdvancesPage() {
       if (att.length === 0) note = `No attendance records found for this worker in ${monthLabel(m)}.`;
       else if (netDue <= 0) note = 'Nothing is due for this month.';
 
-      setSalaryCalc({ loading: false, daysPaid, gross, otAmt, pf, ded, monthly, total, netDue, paidOnSite, paidOffice, paid, remaining, note });
+      setSalaryCalc({ loading: false, daysPaid, gross, otAmt, pf, ded, advanceDed, monthly, total, netDue, paidOnSite, paidOffice, paid, remaining, note });
       if (remaining > 0) setPaymentForm((f) => ({ ...f, amount: remaining }));
     } catch {
-      setSalaryCalc({ loading: false, daysPaid: 0, gross: 0, otAmt: 0, pf: 0, ded: 0, monthly: 0, total: 0, netDue: 0, paidOnSite: 0, paidOffice: 0, paid: 0, remaining: 0, note: 'Could not calculate salary for this worker and month.' });
+      setSalaryCalc({ loading: false, daysPaid: 0, gross: 0, otAmt: 0, pf: 0, ded: 0, advanceDed: 0, monthly: 0, total: 0, netDue: 0, paidOnSite: 0, paidOffice: 0, paid: 0, remaining: 0, note: 'Could not calculate salary for this worker and month.' });
     }
   };
 
@@ -829,7 +839,8 @@ export default function SalaryAdvancesPage() {
                     <p className="text-muted-foreground">
                       Monthly Salary (cap) {formatCurrency(salaryCalc.monthly)} · Working Days {salaryCalc.daysPaid} ·
                       Gross {formatCurrency(salaryCalc.gross)} · OT {formatCurrency(salaryCalc.otAmt)} ·
-                      PF {formatCurrency(salaryCalc.pf)} · Deductions {formatCurrency(salaryCalc.ded)}
+                      PF {formatCurrency(salaryCalc.pf)} · Deductions {formatCurrency(salaryCalc.ded)} ·
+                      Advance Adjusted {formatCurrency(salaryCalc.advanceDed)}
                     </p>
                     <p>
                       Total Salary {formatCurrency(salaryCalc.total)} · Net Due{' '}
