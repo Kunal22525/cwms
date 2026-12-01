@@ -8,7 +8,6 @@ import {
   MapPin,
   CalendarCheck,
   CalendarX,
-  Clock,
   Wallet,
   UserPlus,
   CalendarPlus,
@@ -18,7 +17,6 @@ import {
   FileWarning,
   FileX2,
   CalendarDays,
-  Check,
   Minus,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
@@ -95,33 +93,6 @@ export default function DashboardPage() {
         overtime: rows.reduce((s, r) => s + (r.overtime ?? 0), 0),
         deductions: rows.reduce((s, r) => s + (r.deduction ?? 0), 0),
       };
-    },
-    enabled: !!user,
-  });
-
-  const { data: weekAttendance } = useQuery({
-    queryKey: ['week-attendance'],
-    queryFn: async () => {
-      const days: { date: string; label: string; Present: number; Absent: number; 'Half Day': number; Leave: number }[] = [];
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const dateStr = localDateStr(d);
-        const { data } = await supabase
-          .from('attendance')
-          .select('status')
-          .eq('attendance_date', dateStr);
-        const statuses = (data as { status: string }[]) ?? [];
-        days.push({
-          date: dateStr,
-          label: d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }),
-          Present: statuses.filter((s: { status: string }) => s.status === 'Present').length,
-          Absent: statuses.filter((s: { status: string }) => s.status === 'Absent').length,
-          'Half Day': statuses.filter((s: { status: string }) => s.status === 'Half Day').length,
-          Leave: statuses.filter((s: { status: string }) => s.status === 'Leave').length,
-        });
-      }
-      return days;
     },
     enabled: !!user,
   });
@@ -280,7 +251,6 @@ export default function DashboardPage() {
         <StatCard label="Active Sites" value={stats?.activeSites ?? 0} icon={MapPin} iconColor="text-accent" iconBg="bg-accent/10" />
         <StatCard label="Present Today" value={stats?.presentToday ?? 0} icon={CalendarCheck} iconColor="text-success" iconBg="bg-success/10" />
         <StatCard label="Absent Today" value={stats?.absentToday ?? 0} icon={CalendarX} iconColor="text-destructive" iconBg="bg-destructive/10" />
-        <StatCard label="Half Day Today" value={stats?.halfDayToday ?? 0} icon={Clock} iconColor="text-warning" iconBg="bg-warning/10" />
         <StatCard label="Pending Advances" value={stats?.pendingAdvances ?? 0} icon={Wallet} iconColor="text-accent" iconBg="bg-accent/10" />
       </div>
 
@@ -405,36 +375,6 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Last 7 Days Status */}
-      <Card className="mt-4 border-border/60">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Clock className="h-4 w-4 text-primary" />
-            Attendance Status – Last 7 Days
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {weekAttendance ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-              {weekAttendance.map((d) => (
-                <div key={d.date} className="rounded-lg border border-border/60 bg-card p-2 text-center">
-                  <p className="text-xs font-medium text-muted-foreground">{d.label}</p>
-                  <p className="mt-1 text-lg font-bold">{d.Present + d.Absent + d['Half Day'] + d.Leave}</p>
-                  <div className="mt-1 flex justify-center gap-1 text-[10px]">
-                    <span className="text-success">{d.Present}P</span>
-                    <span className="text-destructive">{d.Absent}A</span>
-                    <span className="text-warning">{d['Half Day']}H</span>
-                    <span className="text-primary">{d.Leave}L</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon={Check} title="No attendance data" className="py-6" />
-          )}
-        </CardContent>
-      </Card>
 
       {/* KPI Summary: Sites & Advances */}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">

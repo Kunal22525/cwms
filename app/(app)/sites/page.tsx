@@ -87,7 +87,8 @@ export default function SitesPage() {
         .from('sites')
         .select(`
           *,
-          supervisor:profiles(id, full_name)
+          supervisor:profiles!sites_supervisor_id_fkey(id, full_name),
+          site_incharge:profiles!sites_site_incharge_id_fkey(id, full_name)
         `)
         .order('created_at', { ascending: false });
       if (error) throw error;
@@ -295,7 +296,7 @@ export default function SitesPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by name or code..."
+           
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10"
@@ -303,7 +304,7 @@ export default function SitesPage() {
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-full sm:w-40">
-            <SelectValue placeholder="Status" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Status</SelectItem>
@@ -341,7 +342,7 @@ export default function SitesPage() {
                 <TableHead>Name</TableHead>
                 <TableHead className="hidden xl:table-cell">Client</TableHead>
                 <TableHead className="hidden md:table-cell">Address</TableHead>
-                <TableHead>Supervisor</TableHead>
+                <TableHead>Site Incharge</TableHead>
                 <TableHead className="text-center">Workers</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -359,7 +360,7 @@ export default function SitesPage() {
                     {site.address ?? '—'}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {site.supervisor?.full_name ?? '—'}
+                    {site.site_incharge?.full_name ?? '—'}
                   </TableCell>
                   <TableCell className="text-center">
                     {workerCounts?.[site.id] ?? 0}
@@ -421,7 +422,7 @@ export default function SitesPage() {
                 id="site_code"
                 value={form.site_code}
                 onChange={(e) => setForm({ ...form, site_code: e.target.value })}
-                placeholder="e.g. DT-001"
+               
               />
               {errors.site_code && (
                 <p className="text-xs text-destructive">{errors.site_code}</p>
@@ -433,7 +434,7 @@ export default function SitesPage() {
                 id="site_name"
                 value={form.site_name}
                 onChange={(e) => setForm({ ...form, site_name: e.target.value })}
-                placeholder="e.g. Downtown Tower Project"
+               
               />
               {errors.site_name && (
                 <p className="text-xs text-destructive">{errors.site_name}</p>
@@ -445,7 +446,7 @@ export default function SitesPage() {
                 id="client_name"
                 value={form.client_name}
                 onChange={(e) => setForm({ ...form, client_name: e.target.value })}
-                placeholder="e.g. ABC Builders & Sons"
+               
               />
             </div>
             <div className="space-y-2">
@@ -454,7 +455,7 @@ export default function SitesPage() {
                 id="address"
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                placeholder="Site address"
+               
                 rows={2}
               />
               {errors.address && (
@@ -467,16 +468,16 @@ export default function SitesPage() {
                 id="gst_number"
                 value={form.gst_number}
                 onChange={(e) => setForm({ ...form, gst_number: e.target.value })}
-                placeholder="e.g. 22AAAAA0000A1Z5"
+               
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="contact_number_2">Contact Number (2nd)</Label>
+              <Label htmlFor="contact_number_2">Contact Number</Label>
               <Input
                 id="contact_number_2"
                 value={form.contact_number_2}
                 onChange={(e) => setForm({ ...form, contact_number_2: e.target.value })}
-                placeholder="Additional contact number"
+               
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -508,7 +509,7 @@ export default function SitesPage() {
                 }
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a supervisor" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No supervisor assigned</SelectItem>

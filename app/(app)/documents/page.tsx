@@ -376,7 +376,7 @@ export default function DocumentsPage() {
                 id="title"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                placeholder="e.g. Site Insurance Policy"
+               
               />
               {errors.title && <p className="text-xs text-destructive">{errors.title}</p>}
             </div>
@@ -388,7 +388,7 @@ export default function DocumentsPage() {
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 rows={2}
-                placeholder="What is this document for?"
+               
               />
             </div>
 

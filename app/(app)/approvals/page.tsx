@@ -363,7 +363,7 @@ export default function ApprovalsPage() {
           <div className="space-y-2">
             <Label>Site</Label>
             <Select value={selectedSiteId} onValueChange={setSelectedSiteId}>
-              <SelectTrigger><SelectValue placeholder="Select a site" /></SelectTrigger>
+              <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {sites?.map((s) => (
                   <SelectItem key={s.id} value={s.id}>

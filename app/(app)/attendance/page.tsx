@@ -233,7 +233,7 @@ export default function AttendancePage() {
               onValueChange={(v) => setSelectedSiteId(v === 'none' ? '' : v)}
             >
               <SelectTrigger>
-                <SelectValue placeholder="Select a site" />
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">No site selected</SelectItem>
@@ -413,7 +413,7 @@ export default function AttendancePage() {
                                 step={0.5}
                                 className="h-8 w-16 px-2 text-xs"
                                 value={currentMark.overtime || ''}
-                                placeholder="OT"
+                               
                                 onChange={(e) =>
                                   setMarks((prev) => ({
                                     ...prev,
@@ -433,7 +433,7 @@ export default function AttendancePage() {
                                 step={5}
                                 className="h-8 w-20 px-2 text-xs"
                                 value={currentMark.deduction || ''}
-                                placeholder="Ded. ₹"
+                               
                                 onChange={(e) =>
                                   setMarks((prev) => ({
                                     ...prev,

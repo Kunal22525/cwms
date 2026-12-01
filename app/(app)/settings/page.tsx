@@ -257,7 +257,7 @@ export default function SettingsPage() {
                     id="mobile"
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value)}
-                    placeholder="Your mobile number"
+                   
                   />
                 </div>
                 <div className="space-y-2">
@@ -428,7 +428,7 @@ export default function SettingsPage() {
                       <Input
                         value={tagline}
                         onChange={(e) => setTagline(e.target.value)}
-                        placeholder="e.g. Workforce Management System"
+                       
                       />
                     </div>
                     <div className="space-y-2">
@@ -436,7 +436,7 @@ export default function SettingsPage() {
                       <Input
                         value={companyPhone ?? ''}
                         onChange={(e) => setCompanyPhone(e.target.value)}
-                        placeholder="Contact number"
+                       
                       />
                     </div>
                     <div className="space-y-2">
@@ -445,7 +445,7 @@ export default function SettingsPage() {
                         type="email"
                         value={companyEmail ?? ''}
                         onChange={(e) => setCompanyEmail(e.target.value)}
-                        placeholder="contact@company.com"
+                       
                       />
                     </div>
                     <div className="space-y-2">
@@ -454,7 +454,7 @@ export default function SettingsPage() {
                         value={companyAddress ?? ''}
                         onChange={(e) => setCompanyAddress(e.target.value)}
                         rows={2}
-                        placeholder="Registered / office address"
+                       
                       />
                     </div>
                     <div className="space-y-2">
@@ -462,7 +462,7 @@ export default function SettingsPage() {
                       <Input
                         value={companyGst ?? ''}
                         onChange={(e) => setCompanyGst(e.target.value)}
-                        placeholder="e.g. 22AAAAA0000A1Z5"
+                       
                       />
                     </div>
 

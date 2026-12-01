@@ -326,7 +326,7 @@ export default function UsersPage() {
       <div className="mb-4 relative max-w-sm">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
-          placeholder="Search by name or email..."
+         
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="pl-10"
@@ -491,7 +491,7 @@ export default function UsersPage() {
                 id="mobile"
                 value={form.mobile ?? ''}
                 onChange={(e) => setForm({ ...form, mobile: e.target.value })}
-                placeholder="Optional contact number"
+               
               />
               {errors.mobile && <p className="text-xs text-destructive">{errors.mobile}</p>}
             </div>
@@ -521,7 +521,7 @@ export default function UsersPage() {
                   onValueChange={(v) => setForm({ ...form, site_id: v })}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select a site" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {(sites ?? []).map((s) => (
@@ -615,7 +615,7 @@ export default function UsersPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit_password">New Password</Label>
-              <Input id="edit_password" type="password" value={editForm.newPassword} onChange={(e) => setEditForm({ ...editForm, newPassword: e.target.value })} placeholder="Leave blank to keep unchanged" />
+              <Input id="edit_password" type="password" value={editForm.newPassword} onChange={(e) => setEditForm({ ...editForm, newPassword: e.target.value })} />
               {editErrors.newPassword && <p className="text-xs text-destructive">{editErrors.newPassword}</p>}
             </div>
             <div className="space-y-2">

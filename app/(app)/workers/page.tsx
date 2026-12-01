@@ -596,7 +596,7 @@ export default function WorkersPage() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by name or code..."
+           
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -607,7 +607,7 @@ export default function WorkersPage() {
         </div>
         <Select value={siteFilter} onValueChange={(v) => { setSiteFilter(v); setPage(0); }}>
           <SelectTrigger>
-            <SelectValue placeholder="All Sites" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Sites</SelectItem>
@@ -618,7 +618,7 @@ export default function WorkersPage() {
         </Select>
         <Select value={tradeFilter} onValueChange={(v) => { setTradeFilter(v); setPage(0); }}>
           <SelectTrigger>
-            <SelectValue placeholder="All Trades" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
@@ -629,7 +629,7 @@ export default function WorkersPage() {
         </Select>
         <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(0); }}>
           <SelectTrigger>
-            <SelectValue placeholder="All Status" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Status</SelectItem>
@@ -892,7 +892,7 @@ export default function WorkersPage() {
                   list="roles-list"
                   value={form.trade}
                   onChange={(e) => setForm({ ...form, trade: e.target.value })}
-                  placeholder="e.g. Mason, Electrician"
+                 
                 />
                 <datalist id="roles-list">
                   {trades?.map((t) => (
@@ -911,7 +911,7 @@ export default function WorkersPage() {
                   type="number"
                   value={form.daily_wage ?? ''}
                   onChange={(e) => setForm({ ...form, daily_wage: e.target.value ? Number(e.target.value) : null })}
-                  placeholder="e.g. 120000"
+                 
                 />
                 <p className="text-xs text-muted-foreground">Per day = Monthly / days in selected month (30 days: ?4,000/day, 31 days: ?3,871/day for ?1,20,000)</p>
                 {errors.daily_wage && <p className="text-xs text-destructive">{errors.daily_wage}</p>}
@@ -940,7 +940,7 @@ export default function WorkersPage() {
                 onValueChange={(v) => setForm({ ...form, site_id: v === 'none' ? '' : v })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a site" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No site assigned</SelectItem>
@@ -980,7 +980,7 @@ export default function WorkersPage() {
                   id="working_place"
                   value={form.working_place ?? ''}
                   onChange={(e) => setForm({ ...form, working_place: e.target.value })}
-                  placeholder="e.g. Block A"
+                 
                 />
               </div>
               <div className="space-y-2">
@@ -989,7 +989,7 @@ export default function WorkersPage() {
                   id="work_type"
                   value={form.work_type ?? ''}
                   onChange={(e) => setForm({ ...form, work_type: e.target.value })}
-                  placeholder="e.g. Plastering"
+                 
                 />
               </div>
             </div>
@@ -1005,7 +1005,7 @@ export default function WorkersPage() {
                     id="bank_name"
                     value={form.bank_name ?? ''}
                     onChange={(e) => setForm({ ...form, bank_name: e.target.value })}
-                    placeholder="e.g. State Bank of India"
+                   
                   />
                 </div>
                 <div className="space-y-2">
@@ -1014,7 +1014,7 @@ export default function WorkersPage() {
                     id="branch"
                     value={form.branch ?? ''}
                     onChange={(e) => setForm({ ...form, branch: e.target.value })}
-                    placeholder="e.g. Ormanjhi"
+                   
                   />
                   {errors.branch && <p className="text-xs text-destructive">{errors.branch}</p>}
                 </div>
@@ -1025,7 +1025,7 @@ export default function WorkersPage() {
                     inputMode="numeric"
                     value={form.account_number ?? ''}
                     onChange={(e) => setForm({ ...form, account_number: e.target.value })}
-                    placeholder="9-18 digits"
+                   
                   />
                   {errors.account_number && <p className="text-xs text-destructive">{errors.account_number}</p>}
                 </div>
@@ -1035,7 +1035,7 @@ export default function WorkersPage() {
                     id="ifsc"
                     value={form.ifsc ?? ''}
                     onChange={(e) => setForm({ ...form, ifsc: e.target.value })}
-                    placeholder="e.g. SBIN0001234"
+                   
                   />
                   {errors.ifsc && <p className="text-xs text-destructive">{errors.ifsc}</p>}
                 </div>
@@ -1151,7 +1151,7 @@ export default function WorkersPage() {
               value={requestDeleteReason}
               onChange={(e) => setRequestDeleteReason(e.target.value)}
               rows={2}
-              placeholder="Why should this worker be removed?"
+             
             />
           </div>
           <AlertDialogFooter>
@@ -1204,7 +1204,7 @@ export default function WorkersPage() {
                   id="rq_trade"
                   value={requestForm.trade}
                   onChange={(e) => setRequestForm({ ...requestForm, trade: e.target.value })}
-                  placeholder="e.g. Mason, Electrician"
+                 
                 />
               </div>
               <div className="space-y-2">
@@ -1214,7 +1214,7 @@ export default function WorkersPage() {
                   type="number"
                   value={requestForm.daily_wage ?? ''}
                   onChange={(e) => setRequestForm({ ...requestForm, daily_wage: e.target.value ? Number(e.target.value) : null })}
-                  placeholder="e.g. 120000"
+                 
                 />
                 <p className="text-xs text-muted-foreground">Per day = Monthly / days in selected month</p>
               </div>
@@ -1235,7 +1235,7 @@ export default function WorkersPage() {
                   id="rq_place"
                   value={requestForm.working_place}
                   onChange={(e) => setRequestForm({ ...requestForm, working_place: e.target.value })}
-                  placeholder="e.g. Block B"
+                 
                 />
               </div>
             </div>
@@ -1245,7 +1245,7 @@ export default function WorkersPage() {
                 id="rq_worktype"
                 value={requestForm.work_type}
                 onChange={(e) => setRequestForm({ ...requestForm, work_type: e.target.value })}
-                placeholder="e.g. Plastering"
+               
               />
             </div>
             <div className="space-y-2">
@@ -1255,7 +1255,7 @@ export default function WorkersPage() {
                 value={requestForm.reason}
                 onChange={(e) => setRequestForm({ ...requestForm, reason: e.target.value })}
                 rows={2}
-                placeholder="Any details the approvers should know"
+               
               />
             </div>
             <DialogFooter>

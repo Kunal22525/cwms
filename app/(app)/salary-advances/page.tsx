@@ -494,7 +494,7 @@ export default function SalaryAdvancesPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by reason..."
+           
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10"
@@ -502,7 +502,7 @@ export default function SalaryAdvancesPage() {
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-full sm:w-40">
-            <SelectValue placeholder="Status" />
+            <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Status</SelectItem>
@@ -712,7 +712,7 @@ export default function SalaryAdvancesPage() {
                 onValueChange={(v) => setForm({ ...form, worker_id: v === 'none' ? '' : v })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a worker" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {workers?.map((w) => (
@@ -753,7 +753,7 @@ export default function SalaryAdvancesPage() {
                 id="reason"
                 value={form.reason}
                 onChange={(e) => setForm({ ...form, reason: e.target.value })}
-                placeholder="e.g. Medical emergency"
+               
               />
               {errors.reason && <p className="text-xs text-destructive">{errors.reason}</p>}
             </div>
@@ -808,7 +808,7 @@ export default function SalaryAdvancesPage() {
                 onValueChange={(v) => setPaymentForm({ ...paymentForm, worker_id: v === 'none' ? '' : v })}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a worker" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {workers?.map((w) => (
@@ -906,7 +906,7 @@ export default function SalaryAdvancesPage() {
                 value={paymentForm.remarks ?? ''}
                 onChange={(e) => setPaymentForm({ ...paymentForm, remarks: e.target.value })}
                 rows={2}
-                placeholder="e.g. Month-end settlement"
+               
               />
             </div>
             <DialogFooter>
