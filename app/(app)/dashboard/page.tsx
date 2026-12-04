@@ -20,6 +20,7 @@ import {
   Minus,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { useAuth } from '@/lib/auth/auth-context';
 import { PageHeader } from '@/components/layout/page-header';
 import { StatCard } from '@/components/layout/stat-card';
@@ -78,12 +79,16 @@ export default function DashboardPage() {
   const { data: monthStats } = useQuery({
     queryKey: ['month-attendance-stats', monthPrefix],
     queryFn: async () => {
-      const { data } = await supabase
-        .from('attendance')
-        .select('status, overtime, deduction, leave_type')
-        .gte('attendance_date', `${monthPrefix}-01`)
-        .lte('attendance_date', today);
-      const rows = (data as { status: string; overtime: number | null; deduction: number | null; leave_type: string | null }[]) ?? [];
+      const rows = await fetchAllRows<{ status: string; overtime: number | null; deduction: number | null; leave_type: string | null }>(
+        (from, to) =>
+          supabase
+            .from('attendance')
+            .select('status, overtime, deduction, leave_type')
+            .gte('attendance_date', `${monthPrefix}-01`)
+            .lte('attendance_date', today)
+            .order('id')
+            .range(from, to)
+      );
       return {
         present: rows.filter((r) => r.status === 'Present').length,
         absent: rows.filter((r) => r.status === 'Absent').length,

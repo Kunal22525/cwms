@@ -13,6 +13,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase/client';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { useAuth } from '@/lib/auth/auth-context';
 import { PageHeader } from '@/components/layout/page-header';
 import { EmptyState } from '@/components/layout/empty-state';
@@ -124,24 +125,28 @@ export default function ReportsPage() {
       const endDay = new Date(parseInt(year), parseInt(mon), 0).getDate();
       const endDate = `${year}-${mon}-${String(endDay).padStart(2, '0')}`;
 
-      let query = supabase
-        .from('attendance')
-        .select(`
-          id, status, attendance_date, shift, overtime, deduction, leave_type,
-          worker:workers(id, worker_code, name, trade),
-          site:sites(id, site_name)
-        `)
-        .gte('attendance_date', startDate)
-        .lte('attendance_date', endDate)
-        .order('attendance_date', { ascending: true });
+      return fetchAllRows<{ id: string; status: string; attendance_date: string; shift: string; overtime: number | null; deduction: number | null; leave_type: string | null; worker: { id: string; worker_code: string; name: string; trade: string } | null; site: { id: string; site_name: string } | null }>(
+        (from, to) => {
+          let query = supabase
+            .from('attendance')
+            .select(`
+              id, status, attendance_date, shift, overtime, deduction, leave_type,
+              worker:workers(id, worker_code, name, trade),
+              site:sites(id, site_name)
+            `)
+            .gte('attendance_date', startDate)
+            .lte('attendance_date', endDate)
+            .order('attendance_date', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, to);
 
-      if (siteId !== 'all') query = query.eq('site_id', siteId);
-      if (workerId !== 'all') query = query.eq('worker_id', workerId);
-      if (shift !== 'all') query = query.eq('shift', shift);
+          if (siteId !== 'all') query = query.eq('site_id', siteId);
+          if (workerId !== 'all') query = query.eq('worker_id', workerId);
+          if (shift !== 'all') query = query.eq('shift', shift);
 
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data as unknown as { id: string; status: string; attendance_date: string; shift: string; overtime: number | null; deduction: number | null; leave_type: string | null; worker: { id: string; worker_code: string; name: string; trade: string } | null; site: { id: string; site_name: string } | null }[]) ?? [];
+          return query;
+        }
+      );
     },
   });
 
@@ -193,14 +198,17 @@ export default function ReportsPage() {
       const results: { site: string; site_code: string; present: number; absent: number; halfDay: number; paid: number; unpaid: number; ot: number; total: number }[] = [];
 
       for (const site of (sitesData as { id: string; site_name: string; site_code: string }[]) ?? []) {
-        const { data } = await supabase
-          .from('attendance')
-          .select('status, overtime, leave_type')
-          .eq('site_id', site.id)
-          .gte('attendance_date', startDate)
-          .lte('attendance_date', endDate);
-
-        const records = (data as { status: string; overtime: number | null; leave_type: string | null }[]) ?? [];
+        const records = await fetchAllRows<{ status: string; overtime: number | null; leave_type: string | null }>(
+          (from, to) =>
+            supabase
+              .from('attendance')
+              .select('status, overtime, leave_type')
+              .eq('site_id', site.id)
+              .gte('attendance_date', startDate)
+              .lte('attendance_date', endDate)
+              .order('id')
+              .range(from, to)
+        );
         results.push({
           site: site.site_name,
           site_code: site.site_code,
@@ -244,12 +252,18 @@ export default function ReportsPage() {
       }[] = [];
 
       for (const w of (data as unknown as { id: string; worker_code: string; name: string; trade: string | null; daily_wage: number | null; joining_date: string | null; status: string; working_place: string | null; work_type: string | null; working_since: string | null; site: { id: string; site_name: string } | null }[]) ?? []) {
-        const [attRes, advRes] = await Promise.all([
-          supabase.from('attendance').select('status').eq('worker_id', w.id),
+        const [att, advRes] = await Promise.all([
+          fetchAllRows<{ status: string }>((from, to) =>
+            supabase
+              .from('attendance')
+              .select('status')
+              .eq('worker_id', w.id)
+              .order('id')
+              .range(from, to)
+          ),
           supabase.from('salary_advances').select('amount, status').eq('worker_id', w.id),
         ]);
 
-        const att = (attRes.data as { status: string }[]) ?? [];
         const adv = (advRes.data as { amount: number; status: string }[]) ?? [];
         const advanceBalance = adv
           .filter((a) => a.status === 'Approved')
@@ -297,13 +311,19 @@ export default function ReportsPage() {
       const { data: allWorkers } = await wq;
       if (!allWorkers?.length) return { rows: [] as SalaryRow[] };
 
-      let aq = supabase
-        .from('attendance')
-        .select('worker_id, status, overtime, deduction, leave_type')
-        .gte('attendance_date', startDate)
-        .lte('attendance_date', endDate);
-      if (siteId !== 'all') aq = aq.eq('site_id', siteId);
-      const { data: allAttData } = await aq;
+      const allAttData = await fetchAllRows<{ worker_id: string; status: string; overtime: number | null; deduction: number | null; leave_type: string | null }>(
+        (from, to) => {
+          let aq = supabase
+            .from('attendance')
+            .select('worker_id, status, overtime, deduction, leave_type')
+            .gte('attendance_date', startDate)
+            .lte('attendance_date', endDate)
+            .order('id')
+            .range(from, to);
+          if (siteId !== 'all') aq = aq.eq('site_id', siteId);
+          return aq;
+        }
+      );
 
       let payQ = supabase
         .from('salary_payments')

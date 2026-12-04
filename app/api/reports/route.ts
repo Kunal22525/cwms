@@ -3,6 +3,7 @@ import path from 'node:path';
 import { NextResponse, type NextRequest } from 'next/server';
 import ExcelJS from 'exceljs';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import { COMPANY_NAME, COMPANY_TAGLINE, COMPANY_LOGO_URL } from '@/lib/company';
 
 export const runtime = 'nodejs';
@@ -276,16 +277,20 @@ export async function POST(request: NextRequest) {
       branch: w.branch ?? null,
     }));
 
-    let aq = supabase
-      .from('attendance')
-      .select('worker_id, status, overtime, deduction, leave_type, attendance_date, shift')
-      .gte('attendance_date', startDate)
-      .lte('attendance_date', endDate);
-    if (siteId !== 'all') aq = aq.eq('site_id', siteId);
-    if (workerId !== 'all') aq = aq.eq('worker_id', workerId);
-    if (shift !== 'all') aq = aq.eq('shift', shift);
-    const { data: aData } = await aq;
-    attRows = ((aData as unknown as AttRow[]) ?? []).map((r) => ({
+    const aData = await fetchAllRows<AttRow>((from, to) => {
+      let aq = supabase
+        .from('attendance')
+        .select('worker_id, status, overtime, deduction, leave_type, attendance_date, shift')
+        .gte('attendance_date', startDate)
+        .lte('attendance_date', endDate)
+        .order('id')
+        .range(from, to);
+      if (siteId !== 'all') aq = aq.eq('site_id', siteId);
+      if (workerId !== 'all') aq = aq.eq('worker_id', workerId);
+      if (shift !== 'all') aq = aq.eq('shift', shift);
+      return aq;
+    });
+    attRows = aData.map((r) => ({
       ...r,
       overtime: safe(r.overtime),
       deduction: safe(r.deduction),
