@@ -93,12 +93,14 @@ function colLetter(index: number): string {
   return s;
 }
 
+// Days / hours may legitimately end in .5 (e.g. 3 half days = 1.5 days); trim only float noise.
 function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+  return Math.round(n * 10) / 10;
 }
 
+// Money is always shown as a whole number (no decimals).
 function money(n: number): number {
-  return round2(n);
+  return Math.round(n);
 }
 
 function styleHeaderRow(ws: ExcelJS.Worksheet, row: number, lastCol: number) {
@@ -488,7 +490,7 @@ export async function POST(request: NextRequest) {
       const paidOffice = money(pay.office);
       const totalDue = money(netDue - paidOnSite - paidOffice);
       const calcText = `${Number.isInteger(daysPaid) ? daysPaid : daysPaid.toFixed(1)} days x Rs.${money(perDay)}/day = Rs.${gross}`;
-      rows.push({ worker: w, present, half, paidLeave, unpaidLeave, absent, daysPaid, calcText, otHours: money(otH), otAmount, pf, deduction: ded, gross, monthlySalary, totalSalary, netDue, paidOnSite, paidOffice, totalDue, advanceDeduction });
+      rows.push({ worker: w, present, half, paidLeave, unpaidLeave, absent, daysPaid, calcText, otHours: round2(otH), otAmount, pf, deduction: ded, gross, monthlySalary, totalSalary, netDue, paidOnSite, paidOffice, totalDue, advanceDeduction });
       presentT += present; halfT += half; paidT += paidLeave; unpaidT += unpaidLeave; absentT += absent;
       otT += otH; otAmtT += otAmount; pfT += pf; dedT += ded; grossT += gross; paidOnSiteT += paidOnSite; advDedT += advanceDeduction;
       monthlySalaryT += monthlySalary; totalSalaryT += totalSalary; netDueT += netDue; paidOfficeT += paidOffice; totalDueT += totalDue;
@@ -531,7 +533,7 @@ export async function POST(request: NextRequest) {
         r.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
         r.getCell(2).font = { bold: true, size: 12 };
       }
-      r.getCell(2).numFmt = typeof row[1] === 'number' && String(row[0]).includes('₹') ? '#,##0.00' : 'General';
+      r.getCell(2).numFmt = typeof row[1] === 'number' && String(row[0]).includes('₹') ? '#,##0' : 'General';
       r.height = 20;
       styleDataCell(r.getCell(1));
       styleDataCell(r.getCell(2));
@@ -577,8 +579,8 @@ export async function POST(request: NextRequest) {
         const cell = ss.getRow(rr).getCell(i + 1);
         cell.value = v;
         styleDataCell(cell);
-        if (i === 5 || i === 6) cell.numFmt = '0.0';
-        else if (i >= 7 && i <= 15) cell.numFmt = '#,##0.00';
+        if (i === 5 || i === 6) cell.numFmt = 'General';
+        else if (i >= 7 && i <= 15) cell.numFmt = '#,##0';
       });
       ss.getRow(rr).height = 20;
       if (rr % 2 === 0) {
@@ -589,15 +591,15 @@ export async function POST(request: NextRequest) {
       rr++;
     }
     // Totals row
-    const totals: (string | number)[] = ['TOTAL', '', '', '', '', round2(daysPaidT), money(otT), money(monthlySalaryT), money(totalSalaryT), money(pfT), money(dedT), money(advDedT), money(netDueT), money(paidOnSiteT), money(paidOfficeT), money(totalDueT), '', '', '', ''];
+    const totals: (string | number)[] = ['TOTAL', '', '', '', '', round2(daysPaidT), round2(otT), money(monthlySalaryT), money(totalSalaryT), money(pfT), money(dedT), money(advDedT), money(netDueT), money(paidOnSiteT), money(paidOfficeT), money(totalDueT), '', '', '', ''];
     totals.forEach((v, i) => {
       const cell = ss.getRow(rr).getCell(i + 1);
       cell.value = v;
       cell.font = { bold: true };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
       cell.border = { top: BORDER_H, bottom: BORDER_H, left: BORDER, right: BORDER };
-      if (i === 5 || i === 6) cell.numFmt = '0.0';
-      else if (i >= 7 && i <= 15) cell.numFmt = '#,##0.00';
+      if (i === 5 || i === 6) cell.numFmt = 'General';
+      else if (i >= 7 && i <= 15) cell.numFmt = '#,##0';
     });
     ss.getRow(rr).height = 22;
     const noteRow = rr + 2;
@@ -635,7 +637,7 @@ export async function POST(request: NextRequest) {
         const cell = reg.getRow(rr2).getCell(i + 1);
         cell.value = v;
         styleDataCell(cell);
-        if (i >= 8) cell.numFmt = i === 8 ? '0.0' : '#,##0.00';
+        if (i >= 8) cell.numFmt = i === 8 ? 'General' : '#,##0';
       });
       reg.getRow(rr2).height = 18;
       rr2++;
@@ -643,7 +645,7 @@ export async function POST(request: NextRequest) {
     const regTotals = [
       'TOTALS', '', '', '', '', '', `Present: ${regPresent}`, `Absent: ${regAbsent}`, `Half Day: ${regHalf}`, `Paid Leave: ${regPaid}`,
     ];
-    const regLine2 = ['', '', '', '', '', '', `Unpaid Leave: ${regUnpaid}`, `OT (hrs): ${money(regOt)}`, `Deductions (₹): ${money(regDed)}`, ''];
+    const regLine2 = ['', '', '', '', '', '', `Unpaid Leave: ${regUnpaid}`, `OT (hrs): ${round2(regOt)}`, `Deductions (₹): ${money(regDed)}`, ''];
     regTotals.forEach((v, i) => {
       const cell = reg.getRow(rr2).getCell(i + 1);
       cell.value = v;
@@ -684,12 +686,12 @@ export async function POST(request: NextRequest) {
     }
     let rr3 = 7;
     for (const k of Object.keys(siteAgg)) {
-      const row = [siteAgg[k].name, siteAgg[k].code, siteAgg[k].present, siteAgg[k].absent, siteAgg[k].half, siteAgg[k].paid, siteAgg[k].unpaid, siteAgg[k].total, money(siteAgg[k].ot)];
+      const row = [siteAgg[k].name, siteAgg[k].code, siteAgg[k].present, siteAgg[k].absent, siteAgg[k].half, siteAgg[k].paid, siteAgg[k].unpaid, siteAgg[k].total, round2(siteAgg[k].ot)];
       row.forEach((v, i) => {
         const cell = sa.getRow(rr3).getCell(i + 1);
         cell.value = v;
         styleDataCell(cell);
-        if (i >= 8) cell.numFmt = '#,##0.0';
+        if (i >= 8) cell.numFmt = 'General';
         else if (i >= 2) cell.numFmt = '0';
       });
       sa.getRow(rr3).height = 18;
@@ -719,12 +721,12 @@ export async function POST(request: NextRequest) {
       const advanceDeduction = money(advByWorker[w.id]?.amount ?? 0);
       const net = money(gross + money((wage / 8) * otH) - advanceDeduction);
       twGross += gross; twAdvance += advanceDeduction; twNet += net;
-      const row = [w.worker_code, w.name, w.trade, w.site_name, money(wage), present, half, paidLeave, unpaidLeave, money(otH), money(gross), money(advanceDeduction), money(net)];
+      const row = [w.worker_code, w.name, w.trade, w.site_name, money(wage), present, half, paidLeave, unpaidLeave, round2(otH), money(gross), money(advanceDeduction), money(net)];
       row.forEach((v, i) => {
         const cell = tw.getRow(rr4).getCell(i + 1);
         cell.value = v;
         styleDataCell(cell);
-        if (i >= 4) cell.numFmt = i === 4 || i >= 10 ? '#,##0.00' : '0';
+        if (i >= 4) cell.numFmt = i === 4 || i >= 10 ? '#,##0' : '0';
       });
       tw.getRow(rr4).height = 18;
       rr4++;
@@ -735,7 +737,7 @@ export async function POST(request: NextRequest) {
       cell.font = { bold: true };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
       cell.border = { top: BORDER_H, bottom: BORDER_H, left: BORDER, right: BORDER };
-      if (i >= 4) cell.numFmt = i === 4 || i >= 10 ? '#,##0.00' : '0';
+      if (i >= 4) cell.numFmt = i === 4 || i >= 10 ? '#,##0' : '0';
     });
 
     const fileName = `salary-sheet-${effMonth}-${siteFilePart}.xlsx`;
@@ -885,7 +887,7 @@ export async function POST(request: NextRequest) {
         const cell = aw.getRow(arr2).getCell(i + 1);
         cell.value = v;
         styleDataCell(cell);
-        if (i === 3) { cell.numFmt = '#,##0.00'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; }
+        if (i === 3) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; }
       });
       aw.getRow(arr2).height = 18;
       arr2++;
@@ -896,7 +898,7 @@ export async function POST(request: NextRequest) {
       cell.value = v; cell.font = { bold: true };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
       cell.border = { top: BORDER_H, bottom: BORDER_H, left: BORDER, right: BORDER };
-      if (i === 3) { cell.numFmt = '#,##0.00'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; }
+      if (i === 3) { cell.numFmt = '#,##0'; cell.alignment = { horizontal: 'right', vertical: 'middle' }; }
     });
     const fileName = `worker-advance-report-${genDate}-${siteFilePart}.xlsx`;
     const buf = await wb.xlsx.writeBuffer();
@@ -931,12 +933,12 @@ export async function POST(request: NextRequest) {
     }
     let rr5 = 7;
     for (const k of Object.keys(siteAgg2)) {
-      const row = [siteAgg2[k].name, siteAgg2[k].code, siteAgg2[k].present, siteAgg2[k].absent, siteAgg2[k].half, siteAgg2[k].paid, siteAgg2[k].unpaid, siteAgg2[k].total, money(siteAgg2[k].ot)];
+      const row = [siteAgg2[k].name, siteAgg2[k].code, siteAgg2[k].present, siteAgg2[k].absent, siteAgg2[k].half, siteAgg2[k].paid, siteAgg2[k].unpaid, siteAgg2[k].total, round2(siteAgg2[k].ot)];
       row.forEach((v, i) => {
         const cell = sa2.getRow(rr5).getCell(i + 1);
         cell.value = v;
         styleDataCell(cell);
-        cell.numFmt = i >= 2 && i !== 8 ? '0' : '#,##0.0';
+        cell.numFmt = i >= 2 && i !== 8 ? '0' : 'General';
       });
       sa2.getRow(rr5).height = 18;
       rr5++;

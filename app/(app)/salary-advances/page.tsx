@@ -68,7 +68,9 @@ import { salaryAdvanceSchema, salaryPaymentSchema, type SalaryAdvanceFormValues,
 import { formatCurrency, formatDate, localDateStr } from '@/lib/utils';
 import type { SalaryAdvance, SalaryPayment, Worker, Site } from '@/types';
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+// Days can end in .5 (3 half days = 1.5 days); money is always whole rupees.
+const round2 = (n: number) => Math.round(n * 10) / 10;
+const roundAmt = (n: number) => Math.round(n);
 
 function monthLabel(m: string): string {
   const [y, mo] = m.split('-').map(Number);
@@ -271,22 +273,22 @@ export default function SalaryAdvancesPage() {
 
       const daysPaid = round2(present + half * 0.5 + paidLeave);
       const perDay = endDay > 0 ? wage / endDay : 0;
-      const gross = round2(perDay * daysPaid);
-      const otAmt = round2(perDay > 0 ? (perDay / 8) * otH : 0);
-      const pf = round2((gross * pfPct) / 100);
-      const monthly = round2(wage);
-      const total = round2(Math.min(gross, monthly) + otAmt);
-      const advanceDed = round2((advRes.data ?? []).reduce((sum, a) => sum + Number(a.amount ?? 0), 0));
-      const netDue = round2(total - pf - ded - advanceDed);
+      const gross = roundAmt(perDay * daysPaid);
+      const otAmt = roundAmt(perDay > 0 ? (perDay / 8) * otH : 0);
+      const pf = roundAmt((gross * pfPct) / 100);
+      const monthly = roundAmt(wage);
+      const total = roundAmt(Math.min(gross, monthly) + otAmt);
+      const advanceDed = roundAmt((advRes.data ?? []).reduce((sum, a) => sum + Number(a.amount ?? 0), 0));
+      const netDue = roundAmt(total - pf - ded - advanceDed);
       let paidOnSite = 0, paidOffice = 0;
       (payRes.data ?? []).forEach((p) => {
         if (p.payment_location === 'In Office') paidOffice += Number(p.amount);
         else paidOnSite += Number(p.amount);
       });
-      paidOnSite = round2(paidOnSite);
-      paidOffice = round2(paidOffice);
-      const paid = round2(paidOnSite + paidOffice);
-      const remaining = round2(netDue - paid);
+      paidOnSite = roundAmt(paidOnSite);
+      paidOffice = roundAmt(paidOffice);
+      const paid = roundAmt(paidOnSite + paidOffice);
+      const remaining = roundAmt(netDue - paid);
 
       let note: string | null = null;
       if (att.length === 0) note = `No attendance records found for this worker in ${monthLabel(m)}.`;
@@ -440,6 +442,11 @@ export default function SalaryAdvancesPage() {
   };
 
   const handleAction = async () => {
+    // Only an admin may approve or reject advance requests.
+    if (role !== 'admin') {
+      setActionAdvance(null);
+      return;
+    }
     if (!actionAdvance) return;
     const { advance, action } = actionAdvance;
     const newStatus = action === 'approve' ? 'Approved' : 'Rejected';

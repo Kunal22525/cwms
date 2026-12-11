@@ -18,11 +18,6 @@ async function assertApprover(supabase: ReturnType<typeof createClient>) {
     return { user, isSupervisor: false, error: null };
   }
 
-  const { data: isSupervisor } = await supabase.rpc('has_role', { p_role: 'supervisor' });
-  if (isSupervisor) {
-    return { user, isSupervisor: true, error: null };
-  }
-
   return { user, isSupervisor: false, error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
 }
 
@@ -100,8 +95,6 @@ export async function POST(request: NextRequest) {
         joining_date: payload.joining_date ?? null,
         site_id: requestRow.site_id,
         working_place: payload.working_place ?? null,
-        work_type: payload.work_type ?? null,
-        working_since: payload.working_since ?? null,
         is_temporary: payload.is_temporary ?? false,
         bank_name: payload.bank_name ?? null,
         account_number: payload.account_number ?? null,

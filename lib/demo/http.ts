@@ -173,8 +173,6 @@ function handleWorkerChange(body: Record<string, unknown>): Response {
         branch: payload.branch ? String(payload.branch) : null,
         status: (payload.status ? String(payload.status) : 'Active') as 'Active' | 'Inactive',
         working_place: payload.working_place ? String(payload.working_place) : null,
-        work_type: payload.work_type ? String(payload.work_type) : null,
-        working_since: payload.working_since ? String(payload.working_since) : null,
         created_at: now,
         updated_at: now,
       });

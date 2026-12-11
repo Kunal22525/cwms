@@ -63,8 +63,6 @@ export const workerSchema = z.object({
   joining_date: z.string().optional().nullable(),
   site_id: z.string().uuid('Site is required').or(z.literal('')),
   working_place: z.string().optional(),
-  work_type: z.string().optional(),
-  working_since: z.string().optional().nullable(),
   is_temporary: z.boolean().optional().default(false),
   status: z.enum(['Active', 'Inactive']).default('Active'),
 }).superRefine((data, ctx) => {

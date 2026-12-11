@@ -66,8 +66,8 @@ export interface Worker {
   branch: string | null;
   status: WorkerStatus;
   working_place: string | null;
-  work_type: string | null;
-  working_since: string | null;
+  work_type?: string | null;
+  working_since?: string | null;
   created_at: string;
   updated_at: string;
   site?: Site | null;

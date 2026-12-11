@@ -18,11 +18,6 @@ async function assertApprover(supabase: ReturnType<typeof createClient>) {
     return { user, isSupervisor: false, error: null };
   }
 
-  const { data: isSupervisor } = await supabase.rpc('has_role', { p_role: 'supervisor' });
-  if (isSupervisor) {
-    return { user, isSupervisor: true, error: null };
-  }
-
   return { user, isSupervisor: false, error: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) };
 }
 

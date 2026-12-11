@@ -104,8 +104,6 @@ export default function WorkersPage() {
     joining_date: '',
     site_id: '',
     working_place: '',
-    work_type: '',
-    working_since: '',
     bank_name: '',
     account_number: '',
     ifsc: '',
@@ -122,7 +120,6 @@ export default function WorkersPage() {
     daily_wage: number | null;
     joining_date: string;
     working_place: string;
-    work_type: string;
     reason: string;
   }>({
     name: '',
@@ -131,7 +128,6 @@ export default function WorkersPage() {
     daily_wage: null,
     joining_date: '',
     working_place: '',
-    work_type: '',
     reason: '',
   });
   const [requestDeleteReason, setRequestDeleteReason] = useState('');
@@ -219,8 +215,6 @@ export default function WorkersPage() {
       joining_date: '',
       site_id: sites?.[0]?.id ?? '',
       working_place: '',
-      work_type: '',
-      working_since: '',
       bank_name: '',
       account_number: '',
       ifsc: '',
@@ -248,8 +242,6 @@ export default function WorkersPage() {
       joining_date: worker.joining_date ?? '',
       site_id: worker.site_id ?? '',
       working_place: worker.working_place ?? '',
-      work_type: worker.work_type ?? '',
-      working_since: worker.working_since ?? '',
       bank_name: worker.bank_name ?? '',
       account_number: worker.account_number ?? '',
       ifsc: worker.ifsc ?? '',
@@ -343,8 +335,6 @@ export default function WorkersPage() {
         joining_date: form.joining_date || null,
         site_id: form.site_id || null,
         working_place: form.working_place || null,
-        work_type: form.work_type || null,
-        working_since: form.working_since || null,
         status: form.status,
         is_temporary: form.is_temporary ?? false,
         ...(form.bank_name ? { bank_name: form.bank_name } : {}),
@@ -430,7 +420,6 @@ export default function WorkersPage() {
           daily_wage: requestForm.daily_wage,
           joining_date: requestForm.joining_date || null,
           working_place: requestForm.working_place || null,
-          work_type: requestForm.work_type || null,
           is_temporary: false,
           status: 'Active',
         },
@@ -442,7 +431,7 @@ export default function WorkersPage() {
       toast({ title: 'Request submitted', description: `${requestForm.name.trim()} will be added to ${mySite.site_name} once approved.` });
       queryClient.invalidateQueries({ queryKey: ['worker-change-requests'] });
       setRequestDialogOpen(false);
-      setRequestForm({ name: '', mobile: '', trade: '', daily_wage: null, joining_date: '', working_place: '', work_type: '', reason: '' });
+      setRequestForm({ name: '', mobile: '', trade: '', daily_wage: null, joining_date: '', working_place: '', reason: '' });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'An error occurred';
       toast({ variant: 'destructive', title: 'Request failed', description: message });
@@ -952,46 +941,23 @@ export default function WorkersPage() {
               {errors.site_id && <p className="text-xs text-destructive">{errors.site_id}</p>}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="joining_date">Joining Date</Label>
-                <Input
-                  id="joining_date"
-                  type="date"
-                  value={form.joining_date ?? ''}
-                  onChange={(e) => setForm({ ...form, joining_date: e.target.value })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="working_since">Working Since</Label>
-                <Input
-                  id="working_since"
-                  type="date"
-                  value={form.working_since ?? ''}
-                  onChange={(e) => setForm({ ...form, working_since: e.target.value })}
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="joining_date">Joining Date</Label>
+              <Input
+                id="joining_date"
+                type="date"
+                value={form.joining_date ?? ''}
+                onChange={(e) => setForm({ ...form, joining_date: e.target.value })}
+              />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="working_place">Working Place</Label>
-                <Input
-                  id="working_place"
-                  value={form.working_place ?? ''}
-                  onChange={(e) => setForm({ ...form, working_place: e.target.value })}
-                 
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="work_type">Type of Work</Label>
-                <Input
-                  id="work_type"
-                  value={form.work_type ?? ''}
-                  onChange={(e) => setForm({ ...form, work_type: e.target.value })}
-                 
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="working_place">Working Place</Label>
+              <Input
+                id="working_place"
+                value={form.working_place ?? ''}
+                onChange={(e) => setForm({ ...form, working_place: e.target.value })}
+              />
             </div>
 
             <div className="rounded-md border border-border/60 p-3 space-y-3">
@@ -1238,15 +1204,6 @@ export default function WorkersPage() {
                  
                 />
               </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="rq_worktype">Type of Work</Label>
-              <Input
-                id="rq_worktype"
-                value={requestForm.work_type}
-                onChange={(e) => setRequestForm({ ...requestForm, work_type: e.target.value })}
-               
-              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="rq_reason">Reason (optional)</Label>

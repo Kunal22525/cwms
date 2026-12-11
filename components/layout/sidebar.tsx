@@ -36,9 +36,9 @@ const navItems: NavItem[] = [
   { label: 'Workers', href: '/workers', icon: Users },
   { label: 'Attendance', href: '/attendance', icon: CalendarCheck },
   { label: 'Salary Advances', href: '/salary-advances', icon: Wallet },
-  { label: 'Approvals', href: '/approvals', icon: BadgeCheck, approversOnly: true },
+  { label: 'Approvals', href: '/approvals', icon: BadgeCheck, adminOnly: true },
   { label: 'Reports', href: '/reports', icon: FileBarChart },
-  { label: 'Documents', href: '/documents', icon: FileText },
+  { label: 'Documents', href: '/documents', icon: FileText, adminOnly: true },
   { label: 'Users', href: '/users', icon: UserCog, adminOnly: true },
   { label: 'Settings', href: '/settings', icon: Settings },
 ];
@@ -49,10 +49,7 @@ export function Sidebar() {
   const { data: company } = useCompanySettings();
 
   const visibleItems = navItems.filter(
-    (item) =>
-      item.approversOnly
-        ? role === 'admin' || role === 'supervisor'
-        : !item.adminOnly || role === 'admin'
+    (item) => !item.adminOnly || role === 'admin'
   );
 
   return (
@@ -117,10 +114,7 @@ export function MobileNav() {
   const { role } = useAuth();
 
   const visibleItems = navItems.filter(
-    (item) =>
-      item.approversOnly
-        ? role === 'admin' || role === 'supervisor'
-        : !item.adminOnly || role === 'admin'
+    (item) => !item.adminOnly || role === 'admin'
   );
 
   return (

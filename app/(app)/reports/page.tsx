@@ -81,7 +81,9 @@ type SalaryRow = {
   totalDue: number;
 };
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+// Days can end in .5 (3 half days = 1.5 days); money is always whole rupees.
+const round2 = (n: number) => Math.round(n * 10) / 10;
+const roundAmt = (n: number) => Math.round(n);
 
 export default function ReportsPage() {
   const { user } = useAuth();
@@ -233,7 +235,7 @@ export default function ReportsPage() {
         .from('workers')
         .select(`
           id, worker_code, name, trade, daily_wage, joining_date, status,
-          working_place, work_type, working_since,
+          working_place,
           site:sites(id, site_name)
         `)
         .order('name');
@@ -246,12 +248,12 @@ export default function ReportsPage() {
       const results: {
         worker_code: string; name: string; trade: string; daily_wage: number | null;
         joining_date: string | null; status: string; site: string;
-        working_place: string | null; work_type: string | null; working_since: string | null;
+        working_place: string | null;
         present: number; absent: number; halfDay: number; leave: number;
         advanceBalance: number; advanceCount: number;
       }[] = [];
 
-      for (const w of (data as unknown as { id: string; worker_code: string; name: string; trade: string | null; daily_wage: number | null; joining_date: string | null; status: string; working_place: string | null; work_type: string | null; working_since: string | null; site: { id: string; site_name: string } | null }[]) ?? []) {
+      for (const w of (data as unknown as { id: string; worker_code: string; name: string; trade: string | null; daily_wage: number | null; joining_date: string | null; status: string; working_place: string | null; site: { id: string; site_name: string } | null }[]) ?? []) {
         const [att, advRes] = await Promise.all([
           fetchAllRows<{ status: string }>((from, to) =>
             supabase
@@ -278,8 +280,6 @@ export default function ReportsPage() {
           status: w.status,
           site: w.site?.site_name ?? '—',
           working_place: w.working_place,
-          work_type: w.work_type,
-          working_since: w.working_since,
           present: att.filter((a) => a.status === 'Present').length,
           absent: att.filter((a) => a.status === 'Absent').length,
           halfDay: att.filter((a) => a.status === 'Half Day').length,
@@ -370,19 +370,19 @@ export default function ReportsPage() {
         const daysInMon = new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).getDate();
         const daily = daysInMon > 0 ? monthlySalaryVal / daysInMon : 0;
         const pfPct = Number(w.pf_percentage ?? 12);
-        const daysPaid = present + half * 0.5 + paid;
-        const gross = round2(daily * daysPaid);
-        const otAmt = round2(daily > 0 ? (daily / 8) * ot : 0);
-        const pf = round2((gross * pfPct) / 100);
+        const daysPaid = round2(present + half * 0.5 + paid);
+        const gross = roundAmt(daily * daysPaid);
+        const otAmt = roundAmt(daily > 0 ? (daily / 8) * ot : 0);
+        const pf = roundAmt((gross * pfPct) / 100);
         const pay = payMap.get(w.id) ?? { onSite: 0, office: 0 };
-        const paidOnSite = round2(pay.onSite);
-        const paidOffice = round2(pay.office);
-        const monthly = round2(monthlySalaryVal);
-        const totalSalary = round2(Math.min(gross, monthly) + otAmt);
-        const advance = round2(advanceMap.get(w.id) ?? 0);
-        const netDue = round2(totalSalary - pf - ded - advance);
-        const totalDue = round2(netDue - paidOnSite - paidOffice);
-        const calcText = `${Number.isInteger(daysPaid) ? daysPaid : daysPaid.toFixed(1)} days × ₹${daily}/day = ₹${gross}`;
+        const paidOnSite = roundAmt(pay.onSite);
+        const paidOffice = roundAmt(pay.office);
+        const monthly = roundAmt(monthlySalaryVal);
+        const totalSalary = roundAmt(Math.min(gross, monthly) + otAmt);
+        const advance = roundAmt(advanceMap.get(w.id) ?? 0);
+        const netDue = roundAmt(totalSalary - pf - ded - advance);
+        const totalDue = roundAmt(netDue - paidOnSite - paidOffice);
+        const calcText = `${Number.isInteger(daysPaid) ? daysPaid : daysPaid.toFixed(1)} days × ₹${Math.round(daily)}/day = ₹${gross}`;
         return {
           worker_id: w.id,
           worker_code: w.worker_code,
@@ -414,10 +414,16 @@ export default function ReportsPage() {
       paidOnSite: base.reduce((s, r) => s + r.paidOnSite, 0),
       paidOffice: base.reduce((s, r) => s + r.paidOffice, 0),
       otAmt: base.reduce((s, r) => s + r.otAmt, 0),
-      otHrs: base.reduce((s, r) => s + r.ot, 0),
+      otHrs: round2(base.reduce((s, r) => s + r.ot, 0)),
       pf: base.reduce((s, r) => s + r.pf, 0),
       ded: base.reduce((s, r) => s + r.ded, 0),
       advance: base.reduce((s, r) => s + r.advance, 0),
+      days: round2(base.reduce((s, r) => s + r.daysPaid, 0)),
+      present: base.reduce((s, r) => s + r.present, 0),
+      half: base.reduce((s, r) => s + r.half, 0),
+      paid: base.reduce((s, r) => s + r.paid, 0),
+      unpaid: base.reduce((s, r) => s + r.unpaid, 0),
+      absent: base.reduce((s, r) => s + r.absent, 0),
       count: base.length,
     };
   }, [salaryData]);
@@ -603,14 +609,14 @@ export default function ReportsPage() {
                         <TableHead className="text-center">A</TableHead>
                         <TableHead className="text-center">OT</TableHead>
                         <TableHead className="hidden lg:table-cell">Earnings Calc</TableHead>
-                        <TableHead className="hidden xl:table-cell text-right">Monthly (₹)</TableHead>
-                        <TableHead className="text-right">Total Salary (₹)</TableHead>
-                        <TableHead className="text-right">PF (₹)</TableHead>
-                        <TableHead className="text-right">Advance (₹)</TableHead>
-                        <TableHead className="text-right">Net Due (₹)</TableHead>
-                        <TableHead className="text-right">Paid Site (₹)</TableHead>
-                        <TableHead className="hidden xl:table-cell text-right">Paid Office (₹)</TableHead>
-                        <TableHead className="text-right">Total Due (₹)</TableHead>
+                        <TableHead className="hidden xl:table-cell text-right whitespace-nowrap">Monthly (₹)</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">Total Salary (₹)</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">PF (₹)</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">Advance (₹)</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">Net Due (₹)</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">Paid Site (₹)</TableHead>
+                        <TableHead className="hidden xl:table-cell text-right whitespace-nowrap">Paid Office (₹)</TableHead>
+                        <TableHead className="text-right whitespace-nowrap">Total Due (₹)</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -625,7 +631,7 @@ export default function ReportsPage() {
                           </TableCell>
                           <TableCell className="hidden md:table-cell text-muted-foreground">{r.trade ?? '—'}</TableCell>
                           <TableCell className="hidden lg:table-cell text-muted-foreground">{r.site}</TableCell>
-                          <TableCell className="hidden xl:table-cell text-right text-muted-foreground">{formatCurrency(r.daily_wage)}</TableCell>
+                          <TableCell className="hidden xl:table-cell text-right text-muted-foreground whitespace-nowrap">{formatCurrency(r.daily_wage)}</TableCell>
                           <TableCell className="text-center text-muted-foreground">{r.daysPaid}</TableCell>
                           <TableCell className="text-center text-success">{r.present}</TableCell>
                           <TableCell className="text-center text-warning">{r.half}</TableCell>
@@ -634,28 +640,38 @@ export default function ReportsPage() {
                           <TableCell className="text-center text-destructive">{r.absent}</TableCell>
                           <TableCell className="text-center">{r.ot}</TableCell>
                           <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">{r.calcText}</TableCell>
-                          <TableCell className="hidden xl:table-cell text-right">{formatCurrency(r.monthly)}</TableCell>
-                          <TableCell className="text-right">{formatCurrency(r.totalSalary)}</TableCell>
-                          <TableCell className="text-right text-destructive">{r.pf ? `-${formatCurrency(r.pf)}` : '—'}</TableCell>
-                          <TableCell className="text-right text-warning">{r.advance ? `-${formatCurrency(r.advance)}` : '—'}</TableCell>
-                          <TableCell className="text-right">{formatCurrency(r.netDue)}</TableCell>
-                          <TableCell className="text-right text-warning">{r.paidOnSite ? formatCurrency(r.paidOnSite) : '—'}</TableCell>
-                          <TableCell className="hidden xl:table-cell text-right">{r.paidOffice ? `-${formatCurrency(r.paidOffice)}` : '—'}</TableCell>
-                          <TableCell className="text-right font-semibold text-success">{formatCurrency(r.totalDue)}</TableCell>
+                          <TableCell className="hidden xl:table-cell text-right whitespace-nowrap">{formatCurrency(r.monthly)}</TableCell>
+                          <TableCell className="text-right whitespace-nowrap">{formatCurrency(r.totalSalary)}</TableCell>
+                          <TableCell className="text-right text-destructive whitespace-nowrap">{r.pf ? `-${formatCurrency(r.pf)}` : '—'}</TableCell>
+                          <TableCell className="text-right text-warning whitespace-nowrap">{r.advance ? `-${formatCurrency(r.advance)}` : '—'}</TableCell>
+                          <TableCell className="text-right whitespace-nowrap">{formatCurrency(r.netDue)}</TableCell>
+                          <TableCell className="text-right text-warning whitespace-nowrap">{r.paidOnSite ? formatCurrency(r.paidOnSite) : '—'}</TableCell>
+                          <TableCell className="hidden xl:table-cell text-right whitespace-nowrap">{r.paidOffice ? `-${formatCurrency(r.paidOffice)}` : '—'}</TableCell>
+                          <TableCell className="text-right font-semibold text-success whitespace-nowrap">{formatCurrency(r.totalDue)}</TableCell>
                         </TableRow>
                       ))}
                       {salaryData.rows.length > 0 && (
                         <TableRow className="border-t-2 border-border bg-muted/30">
-                          <TableCell className="font-semibold" colSpan={5}>TOTAL</TableCell>
-                          <TableCell className="text-center text-muted-foreground" colSpan={9}>—</TableCell>
-                          <TableCell className="hidden xl:table-cell text-right font-semibold">{formatCurrency(salaryTotals.monthly)}</TableCell>
-                          <TableCell className="text-right font-semibold">{formatCurrency(salaryTotals.totalSalary)}</TableCell>
-                          <TableCell className="text-right font-semibold text-destructive">-{formatCurrency(salaryTotals.pf)}</TableCell>
-                          <TableCell className="text-right font-semibold text-warning">-{formatCurrency(salaryTotals.advance)}</TableCell>
-                          <TableCell className="text-right font-semibold">{formatCurrency(salaryTotals.netDue)}</TableCell>
-                          <TableCell className="text-right font-semibold text-warning">{formatCurrency(salaryTotals.paidOnSite)}</TableCell>
-                          <TableCell className="hidden xl:table-cell text-right font-semibold">{formatCurrency(salaryTotals.paidOffice)}</TableCell>
-                          <TableCell className="text-right font-semibold text-success">{formatCurrency(salaryTotals.totalDue)}</TableCell>
+                          <TableCell className="font-semibold" colSpan={2}>TOTAL</TableCell>
+                          <TableCell className="hidden md:table-cell" />
+                          <TableCell className="hidden lg:table-cell" />
+                          <TableCell className="hidden xl:table-cell" />
+                          <TableCell className="text-center font-semibold">{salaryTotals.days}</TableCell>
+                          <TableCell className="text-center font-semibold text-success">{salaryTotals.present}</TableCell>
+                          <TableCell className="text-center font-semibold text-warning">{salaryTotals.half}</TableCell>
+                          <TableCell className="text-center font-semibold text-primary">{salaryTotals.paid}</TableCell>
+                          <TableCell className="text-center font-semibold text-primary">{salaryTotals.unpaid}</TableCell>
+                          <TableCell className="text-center font-semibold text-destructive">{salaryTotals.absent}</TableCell>
+                          <TableCell className="text-center font-semibold">{salaryTotals.otHrs}</TableCell>
+                          <TableCell className="hidden lg:table-cell" />
+                          <TableCell className="hidden xl:table-cell text-right font-semibold whitespace-nowrap">{formatCurrency(salaryTotals.monthly)}</TableCell>
+                          <TableCell className="text-right font-semibold whitespace-nowrap">{formatCurrency(salaryTotals.totalSalary)}</TableCell>
+                          <TableCell className="text-right font-semibold text-destructive whitespace-nowrap">{salaryTotals.pf ? `-${formatCurrency(salaryTotals.pf)}` : '—'}</TableCell>
+                          <TableCell className="text-right font-semibold text-warning whitespace-nowrap">{salaryTotals.advance ? `-${formatCurrency(salaryTotals.advance)}` : '—'}</TableCell>
+                          <TableCell className="text-right font-semibold whitespace-nowrap">{formatCurrency(salaryTotals.netDue)}</TableCell>
+                          <TableCell className="text-right font-semibold text-warning whitespace-nowrap">{formatCurrency(salaryTotals.paidOnSite)}</TableCell>
+                          <TableCell className="hidden xl:table-cell text-right font-semibold whitespace-nowrap">{salaryTotals.paidOffice ? `-${formatCurrency(salaryTotals.paidOffice)}` : '—'}</TableCell>
+                          <TableCell className="text-right font-semibold text-success whitespace-nowrap">{formatCurrency(salaryTotals.totalDue)}</TableCell>
                         </TableRow>
                       )}
                     </TableBody>
@@ -853,7 +869,7 @@ export default function ReportsPage() {
                         <TableRow key={r.id}>
                           <TableCell className="text-sm">{formatDate(r.request_date)}</TableCell>
                           <TableCell className="font-medium">{r.worker?.name}</TableCell>
-                          <TableCell>{formatCurrency(r.amount)}</TableCell>
+                          <TableCell className="whitespace-nowrap">{formatCurrency(r.amount)}</TableCell>
                           <TableCell className="hidden max-w-xs truncate md:table-cell text-muted-foreground">{r.reason ?? '—'}</TableCell>
                           <TableCell><StatusBadge status={r.status} /></TableCell>
                         </TableRow>
@@ -970,7 +986,7 @@ export default function ReportsPage() {
                           <TableCell className="hidden lg:table-cell text-muted-foreground">{w.site}</TableCell>
                           <TableCell className="text-center text-success">{w.present}</TableCell>
                           <TableCell className="text-center text-destructive">{w.absent}</TableCell>
-                          <TableCell className="text-center font-medium">{formatCurrency(w.advanceBalance)}</TableCell>
+                          <TableCell className="text-center font-medium whitespace-nowrap">{formatCurrency(w.advanceBalance)}</TableCell>
                           <TableCell><StatusBadge status={w.status} /></TableCell>
                         </TableRow>
                       ))}

@@ -265,8 +265,6 @@ export default function WorkerDetailPage() {
             <InfoRow icon={Calendar} label="Joining Date" value={formatDate(worker.joining_date)} />
             <InfoRow icon={MapPin} label="Current Site" value={worker.site?.site_name} />
             <InfoRow icon={MapPin} label="Working Place" value={worker.working_place} />
-            <InfoRow icon={Briefcase} label="Type of Work" value={worker.work_type} />
-            <InfoRow icon={Calendar} label="Working Since" value={formatDate(worker.working_since)} />
           </CardContent>
         </Card>
 
